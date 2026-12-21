@@ -57,3 +57,19 @@ class VoiceCodes:
 def voice_chat_name(line):
     match = CHAT.fullmatch(line.strip())
     return match.group(1).strip() if match else None
+
+
+def requested_voice_names(lines, online_names):
+    """Only accept names returned by querytarget for the tagged selector."""
+    import json
+    allowed = {name.casefold(): name for name in online_names if NAME.fullmatch(name)}
+    found = []
+    for match in re.finditer(r'"name"\s*:\s*("(?:[^"\\]|\\.)*")', "\n".join(lines)):
+        try:
+            name = json.loads(match.group(1))
+        except ValueError:
+            continue
+        canonical = allowed.get(name.casefold())
+        if canonical and canonical not in found:
+            found.append(canonical)
+    return found

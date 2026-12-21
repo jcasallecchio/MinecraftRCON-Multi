@@ -19,7 +19,7 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 from waitress import serve
 from backup_manager import BackupError, create_scheduled_backup, list_scheduled_backups, restore_backup
-from voice_auth import VoiceCodes, voice_chat_name
+from voice_auth import VoiceCodes, requested_voice_names
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 128 * 1024
@@ -430,22 +430,42 @@ def player_events_scheduler():
                     pending = lines.pop()
                     for line in lines:
                         text = line.decode("utf-8", errors="replace")
-                        voice_name = voice_chat_name(text)
-                        if voice_name:
-                            # Never issue identity codes on offline-mode servers.
-                            properties = _read_server_properties()
-                            if str(properties.get("online-mode", "")).lower() == "true":
-                                code = VOICE_CODES.issue(voice_name)
-                                if code and not send_console_command(
-                                    f'tell "{voice_name}" Codigo de voz MineDev: {code} (5 minutos)'
-                                ):
-                                    VOICE_CODES.discard(code)
                         parsed = _parse_player_event(text)
                         if parsed:
                             _append_player_event(*parsed)
         except OSError:
             app.logger.exception("Could not read Bedrock server log for player events")
         PLAYER_EVENTS_STOP.wait(PLAYER_EVENTS_POLL_SECONDS)
+
+
+def voice_request_scheduler():
+    """Read requests made by the voice behavior pack through the server console."""
+    while not SCHEDULER_STOP.wait(15):
+        try:
+            if str(_read_server_properties().get("online-mode", "")).lower() != "true":
+                continue
+            with TELEMETRY_LOCK:
+                names = list(PLAYER_TELEMETRY.get("names", []))
+            if not names:
+                continue
+            with SERVER_OPERATION_LOCK:
+                offset = SERVER_LOG_FILE.stat().st_size
+                if not send_console_command("querytarget @a[tag=minedev_voice_request]"):
+                    continue
+                lines = read_console_output(offset)
+                for name in requested_voice_names(lines, names):
+                    # Clear the request even when rate-limited to avoid repeated delivery.
+                    if not send_console_command(f'tag "{name}" remove minedev_voice_request'):
+                        continue
+                    code = VOICE_CODES.issue(name)
+                    if code and not send_console_command(
+                        f'tell "{name}" Codigo de voz MineDev: {code} (5 minutos)'
+                    ):
+                        VOICE_CODES.discard(code)
+        except OSError:
+            app.logger.debug("Voice request console unavailable")
+        except Exception:
+            app.logger.exception("Could not process voice requests")
 
 
 def get_player_events(after=0, limit=100):
@@ -1136,4 +1156,5 @@ if __name__ == "__main__":
     threading.Thread(target=backup_scheduler, name="world-backup-scheduler", daemon=True).start()
     threading.Thread(target=telemetry_scheduler, name="bedrock-telemetry", daemon=True).start()
     threading.Thread(target=player_events_scheduler, name="bedrock-player-events", daemon=True).start()
+    threading.Thread(target=voice_request_scheduler, name="bedrock-voice-requests", daemon=True).start()
     serve(app, host="0.0.0.0", port=RCON_PORT)

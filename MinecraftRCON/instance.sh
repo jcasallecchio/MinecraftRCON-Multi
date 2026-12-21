@@ -463,6 +463,10 @@ PY
 ) || { log $RED "Falha ao garantir o transporte NetherNet no server.properties."; exit 1; }
 log $YELLOW "$transport_result"
 cd "$SERVER_DIR"
+if ! python3 /install_voice_pack.py "$SERVER_DIR" "$BEDROCK_WORLD_NAME" /voice_pack; then
+  log $RED "Não foi possível instalar o pack de voz. Verifique os behavior packs do mundo."
+  exit 1
+fi
 
 # A host-network proxy or another service can occupy the signaling port while
 # Bedrock still prints "Server started.". Fail before claiming the instance is

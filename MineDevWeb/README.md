@@ -6,4 +6,4 @@ Instale primeiro MinecraftRCON Multi e ao menos uma instância. Depois instale e
 
 ## Voz por proximidade
 
-Os jogadores enviam !voz no chat e usam o código privado recebido para autorizar o navegador. Consulte [configuracao e limitacoes](console/VOICE.md) antes de habilitar o microfone. A voz requer HTTPS e pode precisar de TURN.
+Os jogadores enviam /m:voz no jogo e usam o código privado recebido para autorizar o navegador. Consulte [configuracao e limitacoes](console/VOICE.md) antes de habilitar o microfone. A voz requer HTTPS e pode precisar de TURN.

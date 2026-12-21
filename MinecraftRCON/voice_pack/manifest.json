@@ -1,0 +1,15 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "MineDev Voice",
+    "description": "Comando de autorização de voz do MineDev",
+    "uuid": "aa6f0e21-87c0-47db-a0cd-802cf57cfa32",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [
+    {"type": "data", "uuid": "b5cc871c-25ba-4c86-a4ed-a545357e8802", "version": [1, 0, 0]},
+    {"type": "script", "language": "javascript", "entry": "scripts/main.js", "uuid": "05f22ab3-0d61-4644-8da7-4dc27bf185dd", "version": [1, 0, 0]}
+  ],
+  "dependencies": [{"module_name": "@minecraft/server", "version": "2.4.0"}]
+}

@@ -1,6 +1,11 @@
+## 0.4.4
+
+- Substitui !voz pelo comando /m:voz registrado por um behavior pack.
+- Preserva os packs existentes e guarda a configuracao original.
+
 ## 0.4.3
 
-- Autorização de voz por !voz no chat e navegador lembrado.
+- Autorização de voz por /m:voz no jogo e navegador lembrado.
 
 # Histórico de versões
 
