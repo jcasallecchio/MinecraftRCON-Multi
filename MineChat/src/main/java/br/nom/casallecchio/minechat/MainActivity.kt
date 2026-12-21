@@ -93,6 +93,36 @@ class MainActivity:ComponentActivity(){
         var confirm by remember{mutableStateOf(false)}
         var checking by remember{mutableStateOf(true)}
         var retry by remember{mutableIntStateOf(0)}
+        var release by remember{mutableStateOf<Release?>(null)}
+        var updateError by remember{mutableStateOf("")}
+        var updating by remember{mutableStateOf(false)}
+        LaunchedEffect(Unit){
+            try {
+                val latest=Updater.latest()
+                @Suppress("DEPRECATION")
+                val current=packageManager.getPackageInfo(packageName,0).versionCode
+                if(latest.code>current)release=latest
+            } catch(e:CancellationException){throw e}
+            catch(_:Exception){updateError="Não foi possível consultar atualizações."}
+        }
+        release?.let { r->
+            AlertDialog(onDismissRequest={},
+                title={Text("Versão desatualizada")},
+                text={Text("Instale o MineChat ${r.name} para continuar."+(if(updateError.isNotEmpty()) "\n$updateError" else ""))},
+                confirmButton={TextButton(enabled=!updating,onClick={
+                    if(!packageManager.canRequestPackageInstalls()){
+                        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
+                    }else{
+                        updating=true
+                        scope.launch {
+                            try {Updater.install(this@MainActivity,Updater.download(this@MainActivity,r))}
+                            catch(e:CancellationException){throw e}
+                            catch(_:Exception){updateError="Falha no download ou na verificação do APK."}
+                            finally {updating=false}
+                        }
+                    }
+                }){Text(if(updating)"Baixando…" else "Atualizar")}})
+        }
         val voice by VoiceService.state.collectAsState()
         fun operation(block:suspend ()->Unit){
             busy=true
@@ -169,6 +199,16 @@ class MainActivity:ComponentActivity(){
                             Spacer(Modifier.height(17.dp))
                             DateLine("Vinculado em",stamp(p.linked))
                             DateLine("Válido até",stamp(p.expires))
+                            val level by VoiceService.level.collectAsState()
+                            Row(Modifier.fillMaxWidth().padding(top=14.dp).height(42.dp),
+                                verticalAlignment=Alignment.CenterVertically) {
+                                val amplitude=if(voice.running && !voice.muted) (level*8).coerceIn(0f,1f) else 0f
+                                repeat(25){i->
+                                    val wave=(kotlin.math.sin(i*1.7)+1.1).toFloat()/2.1f
+                                    Box(Modifier.weight(1f).padding(horizontal=1.dp)
+                                        .height((3+36*amplitude*wave).dp).background(if(amplitude>0)green else border))
+                                }
+                            }
                             Column(Modifier.padding(top=18.dp).fillMaxWidth().background(panel,shape).border(1.dp,border,shape).padding(15.dp)){
                                 Row(verticalAlignment=Alignment.CenterVertically){
                                     listOf(6,12,19,12,6).forEach{Box(Modifier.padding(end=2.dp).size(3.dp,it.dp).background(green))}
@@ -195,7 +235,7 @@ class MainActivity:ComponentActivity(){
                                 error=""
                                 runCatching{control(VoiceService.START)}.onFailure{error="Abra o app e confira o acesso ao microfone."}
                             } else {
-                                Primary(if(voice.muted)"Reativar microfone" else "Silenciar microfone"){control(VoiceService.MUTE)}
+                                Primary(if(voice.forcedMute)"Silenciado pela administração" else if(voice.muted)"Reativar microfone" else "Silenciar microfone",!voice.forcedMute){control(VoiceService.MUTE)}
                                 TextButton({control(VoiceService.STOP)},Modifier.align(Alignment.CenterHorizontally)){Text("Encerrar voz")}
                             }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){

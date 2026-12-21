@@ -188,6 +188,9 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
             <p>Os jogadores enviam /voz no jogo e usam o código privado na página de voz.</p>
             <p><a href="voice.php" target="_blank" rel="noopener noreferrer">Abrir página de voz ↗</a></p>
             <p id="voiceAdminStatus" role="status" aria-live="polite"></p>
+            <h3>Jogadores vinculados</h3>
+            <div id="voiceDevices"></div>
+            <script src="assets/voice-devices.js" defer></script>
           </article>
         </section>
       </main>

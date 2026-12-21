@@ -1,5 +1,11 @@
 # MineChat para Android
 
+## Atualização pelo servidor
+
+Desde a versão 0.1.2, o app consulta `/minedev/minechat-release/version.json` ao abrir. Quando há uma versão superior, oferece a atualização e verifica SHA-256, nome do pacote e assinatura antes de abrir o instalador Android. A permissão para instalar apps desta origem é concedida nas configurações do dispositivo. A versão 0.1.1 precisa ser atualizada uma vez manualmente.
+
+Para publicar uma nova versão, incremente `versionCode` e `versionName` em `build.gradle`, atualize os valores em `publish.ps1`, compile com a mesma chave de assinatura e execute o script indicando o APK e o diretório de publicação. Guarde a chave fora do Git. O APK de depuração desta revisão usa a chave de desenvolvimento local.
+
 O MineChat é um cliente de voz por proximidade para Android 8 ou superior. O código privado identifica o jogador e o mundo. O aplicativo usa Kotlin, Compose e WebRTC nativo e não pede o login do administrador.
 
 ## Jogar

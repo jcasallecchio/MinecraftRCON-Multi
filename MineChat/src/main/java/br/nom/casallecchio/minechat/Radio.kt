@@ -32,7 +32,19 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
                 .setPassword(s.optString("credential")).createIceServer())
         }
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
-        val adm=JavaAudioDeviceModule.builder(ctx.applicationContext).createAudioDeviceModule()
+        val adm=JavaAudioDeviceModule.builder(ctx.applicationContext).setSamplesReadyCallback { sample ->
+            val bytes=sample.data
+            var energy=0.0
+            var count=0
+            var i=0
+            while(i+1<bytes.size){
+                val v=((bytes[i].toInt() and 255) or (bytes[i+1].toInt() shl 8)).toShort().toDouble()/32768.0
+                energy+=v*v
+                count++
+                i+=2
+            }
+            VoiceService.level.value=if(count>0) kotlin.math.sqrt(energy/count).toFloat() else 0f
+        }.createAudioDeviceModule()
         factory=PeerConnectionFactory.builder().setAudioDeviceModule(adm).createPeerConnectionFactory()
         adm.release()
         audio=factory.createAudioSource(MediaConstraints().apply {

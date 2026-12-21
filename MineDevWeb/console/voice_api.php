@@ -32,6 +32,8 @@ try {
                 return null;
             }
             if ($action === 'connect') $device['expires'] = $state['devices'][$hash]['expires'] = time() + VOICE_DEVICE_LIFETIME;
+            if ($action === 'connect') $state['devices'][$hash]['lastAccess'] = time();
+            $device['muted'] = (bool)($state['devices'][$hash]['muted'] ?? false);
             return $device + ['device' => $hash];
         });
         if ($action === 'forget') {
@@ -119,6 +121,10 @@ try {
                 unset($state['peers'][$id]);
         }
         $state['peers'][$peer]['seen'] = time();
+        $device = $voice['device'] ?? null;
+        $forcedMute = $device !== null && !empty($state['devices'][$device]['muted']);
+        if ($device !== null && !empty($input['speaking']) && !$forcedMute)
+            $state['peers'][$peer]['speakingUntil'] = time() + 5;
         $near = [];
         foreach ($state['peers'] as $id => $other) {
             if ($id === $peer || $other['instance'] !== $instance) continue;
@@ -142,7 +148,7 @@ try {
             if (isset($near[$item['from']])) $signals[] = ['from' => $item['from'], 'signal' => $item['signal']];
             unset($state['signals'][$key]);
         }
-        return ['available' => true, 'peers' => array_values($near), 'signals' => $signals];
+        return ['available' => true, 'peers' => array_values($near), 'signals' => $signals, 'muted' => $forcedMute];
     });
     json_response($result, isset($result['error']) ? 400 : 200);
 } catch (Throwable $error) {

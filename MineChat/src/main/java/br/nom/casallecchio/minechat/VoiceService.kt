@@ -10,9 +10,10 @@ import org.json.JSONObject
 
 data class VoiceState(val running:Boolean=false,val muted:Boolean=false,val title:String="Voz desligada",
                       val nearby:List<Neighbor> = emptyList(),val ignored:Set<String> = emptySet(),
-                      val profile:Profile?=null)
+                      val profile:Profile?=null,val forcedMute:Boolean=false)
 class VoiceService:Service(){
     companion object {
+        val level=MutableStateFlow(0f)
         val state=MutableStateFlow(VoiceState())
         const val START="start"
         const val STOP="stop"
@@ -58,7 +59,7 @@ class VoiceService:Service(){
                 } catch(_:SecurityException){failure="Confira a permissão do microfone.";stopSelf()}
             }
             !s.running -> stopSelf()
-            intent?.action==MUTE -> {radio?.muted=!s.muted;publish(s.copy(muted=!s.muted))}
+            intent?.action==MUTE -> {radio?.muted=!s.muted || s.forcedMute;publish(s.copy(muted=!s.muted))}
             intent?.action==SILENCE -> {
                 val name=intent.getStringExtra("name") ?: return START_NOT_STICKY
                 radio?.silence(name)
@@ -79,7 +80,9 @@ class VoiceService:Service(){
                     }.also{it.muted=state.value.muted;it.ignored.addAll(state.value.ignored)}
                 }
                 val r=radio!!
-                val response=api.call("poll")
+                val response=api.call("poll",JSONObject().put("speaking",level.value>0.025f && !state.value.muted))
+                val forced=response.optBoolean("muted")
+                r.muted=state.value.muted || forced
                 val near=r.update(response)
                 val title=when{
                     !response.getBoolean("available")->"Aguardando você no mundo"
@@ -87,7 +90,7 @@ class VoiceService:Service(){
                     near.none{it.connected}->"Conectando áudio…"
                     else->"Voz ativa"
                 }
-                publish(state.value.copy(title=title,nearby=near))
+                publish(state.value.copy(title=title,nearby=near,forcedMute=forced))
                 retries=0
                 delay(2000)
             }catch(e:CancellationException){throw e}
@@ -101,6 +104,7 @@ class VoiceService:Service(){
         }
     }
     override fun onDestroy(){
+        level.value=0f
         scope.cancel()
         radio?.close()
         radio=null
