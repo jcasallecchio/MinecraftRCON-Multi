@@ -39,7 +39,7 @@ object Updater {
         val dir=File(context.cacheDir,"updates").apply{mkdirs()}
         val temp=File(dir,"download.tmp")
         val apk=File(dir,"minechat.apk")
-        val c=connection("minechat.apk")
+        val c=connection("minechat-${release.code}-${release.sha256}.apk")
         try {
             val digest=MessageDigest.getInstance("SHA-256")
             var total=0L

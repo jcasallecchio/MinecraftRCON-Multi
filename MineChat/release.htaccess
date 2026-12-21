@@ -1,0 +1,5 @@
+<IfModule mod_headers.c>
+  <FilesMatch "^(minechat[.]apk|version[.]json)$">
+    Header always set Cache-Control "no-store, max-age=0"
+  </FilesMatch>
+</IfModule>
