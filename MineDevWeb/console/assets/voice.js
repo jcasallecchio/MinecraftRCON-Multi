@@ -3,7 +3,7 @@
   const el = id => document.getElementById(id);
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
   const connections = new Map();
-  let stream, self, iceServers = [], timer, running = false, muted = true, deaf = false, available = false, linked = null;
+  let stream, self, iceServers = [], timer, running = false, muted = true, deaf = false, available = false;
   let audioContext;
   const status = text => { el('voiceStatus').textContent = text; };
   async function request(action, data = {}) {
@@ -140,39 +140,29 @@
     if (audioContext) { await audioContext.close().catch(() => {}); audioContext = null; }
     if (notify) await request('leave').catch(() => {});
     el('voiceControls').hidden = true; el('voiceJoin').hidden = false;
-    el('voiceCode').value = ''; el('voiceJoin').hidden = true; el('voiceChallenge').hidden = false; setMuted(true);
+    el('voiceCode').value = '';
+    await showDevice();
     if (notify) status('Desconectado.');
   }
-  el('voiceChallenge').addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = event.currentTarget.querySelector('button');
-    button.disabled = true;
+  let remembered = false;
+  async function showDevice() {
     try {
-      await request('challenge', {instance: el('voiceInstance').value, name: el('voiceName').value.trim()});
-      el('voiceChallenge').hidden = true; el('voiceJoin').hidden = false;
-      el('voiceCode').focus();
-      status('Confira a mensagem privada no Minecraft. O código expira em 5 minutos.');
+      const device = await request('device-status');
+      remembered = !!device.name;
+      el('voiceRemembered').hidden = !remembered;
+      el('voiceRemembered').textContent = remembered ? 'Dispositivo reconhecido: ' + device.name : '';
+      el('voiceForget').hidden = !remembered;
+      el('voiceCode').hidden = remembered;
+      el('voiceCode').disabled = remembered;
+      document.querySelector('label[for="voiceCode"]').hidden = remembered;
+      el('voiceJoin').hidden = false;
     } catch (error) { status(error.message); }
-    finally { button.disabled = false; }
-  });
-  el('voiceRetry').onclick = () => {
-    linked = null;
-    el('voiceCode').hidden = false; el('voiceCode').disabled = false;
-    document.querySelector('label[for="voiceCode"]').hidden = false;
-    el('voiceCode').value = ''; el('voiceJoin').hidden = true; el('voiceChallenge').hidden = false;
-    status('Solicite um novo código após 60 segundos.');
-  };
-  const linkToken = new URLSearchParams(location.hash.slice(1)).get('join');
-  if (linkToken) {
-    history.replaceState(null, '', location.pathname + location.search);
-    request('redeem-link', {token: linkToken}).then(data => {
-      linked = data;
-      el('voiceChallenge').hidden = true; el('voiceJoin').hidden = false;
-      el('voiceCode').hidden = true; el('voiceCode').disabled = true;
-      document.querySelector('label[for="voiceCode"]').hidden = true;
-      status('Identidade confirmada. Toque em conectar para autorizar o microfone.');
-    }).catch(error => status(error.message));
   }
+  el('voiceForget').onclick = async () => {
+    try { await request('forget'); await showDevice(); status('Dispositivo esquecido.'); }
+    catch (error) { status(error.message); }
+  };
+  showDevice();
   el('voiceJoin').addEventListener('submit', async event => {
     event.preventDefault();
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
@@ -183,10 +173,7 @@
     try {
       stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}, video: false});
       stream.getAudioTracks().forEach(track => { track.enabled = false; });
-      const data = linked || await request('join', {code: el('voiceCode').value.trim()});
-      linked = null;
-      el('voiceCode').hidden = false; el('voiceCode').disabled = false;
-      document.querySelector('label[for="voiceCode"]').hidden = false;
+      const data = remembered ? await request('connect') : await request('redeem', {code: el('voiceCode').value.trim()});
       self = data.peer; iceServers = data.iceServers;
       if (window.AudioContext) {
         audioContext = new AudioContext();
@@ -194,7 +181,8 @@
       }
       muted = true; deaf = false; available = false; running = true;
       el('voiceIdentity').textContent = data.name;
-      el('voiceJoin').hidden = true; el('voiceControls').hidden = false;
+      el('voiceJoin').hidden = true; el('voiceForget').hidden = true;
+      el('voiceControls').hidden = false;
       el('voiceDeafen').textContent = 'Desativar áudio'; setMuted(true);
       await poll();
     } catch (error) {

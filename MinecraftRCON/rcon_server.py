@@ -19,6 +19,7 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 from waitress import serve
 from backup_manager import BackupError, create_scheduled_backup, list_scheduled_backups, restore_backup
+from voice_auth import VoiceCodes, voice_chat_name
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 128 * 1024
@@ -90,6 +91,7 @@ def load_options():
 
 OPTIONS = load_options()
 RCON_TOKEN = load_rcon_token()
+VOICE_CODES = VoiceCodes(RCON_TOKEN)
 SERVER_OPERATION_LOCK = threading.RLock()
 MANAGED_PROPERTIES = frozenset({
     "transport", "server-port", "server-portv6", "server-udp-ports",
@@ -427,7 +429,18 @@ def player_events_scheduler():
                     lines = (pending + chunk).split(b"\n")
                     pending = lines.pop()
                     for line in lines:
-                        parsed = _parse_player_event(line.decode("utf-8", errors="replace"))
+                        text = line.decode("utf-8", errors="replace")
+                        voice_name = voice_chat_name(text)
+                        if voice_name:
+                            # Never issue identity codes on offline-mode servers.
+                            properties = _read_server_properties()
+                            if str(properties.get("online-mode", "")).lower() == "true":
+                                code = VOICE_CODES.issue(voice_name)
+                                if code and not send_console_command(
+                                    f'tell "{voice_name}" Codigo de voz MineDev: {code} (5 minutos)'
+                                ):
+                                    VOICE_CODES.discard(code)
+                        parsed = _parse_player_event(text)
                         if parsed:
                             _append_player_event(*parsed)
         except OSError:
@@ -898,6 +911,18 @@ def versioned_api_info():
     if not authorized():
         return jsonify({"status": "error", "message": "Unauthorized"}), 401
     return jsonify(api_info())
+
+
+@app.post("/api/v1/voice/redeem")
+def voice_redeem():
+    if not authorized():
+        return jsonify({"error": "Unauthorized"}), 401
+    data = request.get_json(silent=True)
+    code = data.get("code") if isinstance(data, dict) else None
+    name = VOICE_CODES.redeem(code)
+    if name is None:
+        return jsonify({"error": "Código inválido ou expirado"}), 404
+    return jsonify({"name": name})
 
 
 @app.get("/api/v1/telemetry")

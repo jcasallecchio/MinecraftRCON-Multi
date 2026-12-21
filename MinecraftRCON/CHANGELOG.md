@@ -1,3 +1,7 @@
+## 0.4.3
+
+- Autorização de voz por !voz no chat e navegador lembrado.
+
 # Histórico de versões
 
 ## 0.4.2 - Atualizacao automatica do IP publico

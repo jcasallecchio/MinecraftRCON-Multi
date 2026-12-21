@@ -1,11 +1,11 @@
 # Voz por proximidade
 
-1. Abra a página de voz pelo link no MineDev ou pelo endereço HTTPS `/minedev/voice.php`.
-2. Selecione o mundo e informe sua GameTag enquanto estiver online.
-3. Solicite a entrada e abra o link da mensagem privada no Minecraft.
-4. Toque em conectar e permita o microfone. Ele começa mutado. Se o jogo não abrir links, use o código de oito dígitos da mesma mensagem na página que fez a solicitação.
+1. Entre no mundo Bedrock e envie `!voz` no chat.
+2. O servidor envia um código privado de 10 dígitos ao jogador.
+3. Abra a página HTTPS `/minedev/voice.php`, digite o código e autorize o microfone.
+4. O navegador fica autorizado por até um ano, renovado ao conectar. Nas próximas visitas basta conectar. Use **Esquecer este dispositivo** em computadores compartilhados.
 
-Configure `VOICE_PUBLIC_URL` com a URL HTTPS completa de `voice.php` para enviar links de uso único. Sem essa opção, o servidor envia apenas o código. O link expira em cinco minutos e pode ser aberto em outro navegador. O código de oito dígitos é válido somente na sessão que o solicitou. Há limites de tentativas e de envio por jogador e endereço. O servidor envia a mensagem pelo comando privado `tell`. Administradores com acesso aos logs do RCON podem ver o comando e o código durante sua validade. Use HTTPS e restrinja o acesso aos logs e ao RCON.
+O código expira em cinco minutos e só pode ser usado uma vez. O servidor precisa de `online-mode=true`. O código é vinculado à GameTag identificada pelo Bedrock. A autorização é armazenada em cookie seguro neste navegador. Se apagar cookies ou trocar de navegador, envie `!voz` novamente.
 
 A voz usa WebRTC entre navegadores. O servidor de sinalização aceita pares da mesma instância e dimensão, a até 40 blocos. O volume diminui com a distância. Posições vêm do `querytarget` do Bedrock e são amostradas periodicamente. Se estiverem indisponíveis, a conexão de voz é suspensa. O áudio não é gravado pelo MineDev.
 

@@ -21,24 +21,14 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   <main class="voice-card">
     <p class="voice-brand">MINEDEV / VOZ</p>
     <h1>Voz por proximidade</h1>
-    <p>Escolha o mundo e informe sua GameTag. O código de confirmação será enviado em uma mensagem privada no Minecraft.</p>
-    <form id="voiceChallenge">
-      <label for="voiceInstance">Mundo</label>
-      <select id="voiceInstance" required>
-        <?php foreach (bedrock_instance_public_list() as $instance): ?>
-        <option value="<?= htmlspecialchars($instance['id'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($instance['name'], ENT_QUOTES, 'UTF-8') ?></option>
-        <?php endforeach; ?>
-      </select>
-      <label for="voiceName">GameTag</label>
-      <input id="voiceName" required maxlength="16" autocomplete="username" pattern="[A-Za-z0-9_ ]{1,16}">
-      <button type="submit">Receber código no jogo</button>
-    </form>
-    <form id="voiceJoin" hidden>
-      <label for="voiceCode">Código recebido no jogo</label>
-      <input id="voiceCode" inputmode="numeric" autocomplete="one-time-code" required maxlength="8" pattern="[0-9]{8}">
+    <p>Dentro do Minecraft, envie <strong>!voz</strong> no chat. Digite aqui o código privado recebido no jogo.</p>
+    <form id="voiceJoin">
+      <label for="voiceCode">Código de 10 dígitos</label>
+      <input id="voiceCode" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" pattern="[0-9]{10}">
       <button type="submit">Conectar microfone</button>
-      <button id="voiceRetry" type="button">Solicitar outro código</button>
     </form>
+    <p id="voiceRemembered" hidden></p>
+    <button id="voiceForget" type="button" hidden>Esquecer este dispositivo</button>
     <section id="voiceControls" hidden>
       <p id="voiceIdentity"></p>
       <button id="voiceMute" type="button">Ativar microfone</button>

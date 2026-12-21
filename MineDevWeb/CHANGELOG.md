@@ -1,3 +1,7 @@
+## 0.1.4
+
+- Autorização de voz por !voz no chat e navegador lembrado.
+
 ## 0.1.3
 
 - Entrada autônoma na voz por link privado ou código de confirmação.
