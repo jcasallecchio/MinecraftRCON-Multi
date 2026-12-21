@@ -8,6 +8,9 @@ require __DIR__ . '/voice_device.php';
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'session') {
+    json_response(['csrf' => $_SESSION['csrf']]);
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_response(['error' => 'POST required'], 405);
 if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 32768) json_response(['error' => 'Request too large'], 413);
 $raw = file_get_contents('php://input', false, null, 0, 32769);
@@ -21,22 +24,28 @@ try {
         $identity = voice_state(static function (array &$state) use ($hash, $action): ?array {
             $device = $hash !== null ? ($state['devices'][$hash] ?? null) : null;
             if (!$device) return null;
-            if ($action === 'forget') { unset($state['devices'][$hash]); return null; }
-            if ($action === 'connect') $state['devices'][$hash]['expires'] = time() + VOICE_DEVICE_LIFETIME;
-            return ['instance' => $device['instance'], 'name' => $device['name']];
+            if ($action === 'forget') {
+                unset($state['devices'][$hash]);
+                foreach ($state['peers'] as $id => $peer) {
+                    if (($peer['device'] ?? null) === $hash) unset($state['peers'][$id]);
+                }
+                return null;
+            }
+            if ($action === 'connect') $device['expires'] = $state['devices'][$hash]['expires'] = time() + VOICE_DEVICE_LIFETIME;
+            return $device + ['device' => $hash];
         });
         if ($action === 'forget') {
             unset($_SESSION['voice']);
             voice_device_cookie('', time() - 3600);
             json_response(['ok' => true]);
         }
-        if ($action === 'device-status') json_response(['name' => $identity['name'] ?? null]);
+        if ($action === 'device-status') json_response($identity ? voice_profile($identity) : ['name' => null]);
         if (!$identity || !bedrock_instance_config($identity['instance']))
             json_response(['error' => 'Dispositivo não reconhecido. Use /voz no jogo.'], 403);
         voice_device_cookie((string)$_COOKIE[VOICE_DEVICE_COOKIE], time() + VOICE_DEVICE_LIFETIME);
         voice_connect($identity);
     }
-    if ($action === 'redeem') {
+    if ($action === 'redeem' || $action === 'bind') {
         $code = (string)($input['code'] ?? '');
         if (!preg_match('/^[0-9]{10}$/D', $code)) json_response(['error' => 'Informe os 10 dígitos.'], 400);
         $ip = 'redeem-ip-' . hash_hmac('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? ''), $APP_SECRET);
@@ -70,13 +79,19 @@ try {
         $token = bin2hex(random_bytes(32));
         $hash = hash('sha256', $token);
         $old = voice_device_hash();
+        $identity += ['linked' => time(), 'expires' => time() + VOICE_DEVICE_LIFETIME];
         voice_state(static function (array &$state) use ($hash, $old, $identity): void {
             if ($old !== null) unset($state['devices'][$old]);
             if (count($state['devices']) >= 1000) throw new RuntimeException('Device limit reached');
-            $state['devices'][$hash] = $identity + ['expires' => time() + VOICE_DEVICE_LIFETIME];
+            $state['devices'][$hash] = $identity;
         });
         voice_device_cookie($token, time() + VOICE_DEVICE_LIFETIME);
-        voice_connect($identity);
+        if ($action === 'bind') {
+            unset($_SESSION['voice']);
+            session_regenerate_id(true);
+            json_response(voice_profile($identity));
+        }
+        voice_connect($identity + ['device' => $hash]);
     }
     $voice = $_SESSION['voice'] ?? null;
     if ($action === 'leave') unset($_SESSION['voice']);
@@ -92,7 +107,9 @@ try {
     $snapshot = player_positions_snapshot($instance);
     $position = voice_position($snapshot, $voice['name']);
     $result = voice_state(static function (array &$state) use ($voice, $peer, $instance, $snapshot, $position, $action, $input): array {
-        if (!isset($state['peers'][$peer])) return ['error' => 'Sessão de voz expirada. Solicite outro convite.'];
+        if (!isset($state['peers'][$peer]) || (isset($voice['device']) && !isset($state['devices'][$voice['device']]))) {
+            return ['error' => 'Sessão de voz expirada.', 'expired' => true];
+        }
         if (!$position) {
             $state['peers'][$peer]['seen'] = time();
             return ['available' => false, 'peers' => [], 'signals' => []];
@@ -101,7 +118,7 @@ try {
             if ($id !== $peer && $other['instance'] === $instance && strcasecmp($other['name'], $voice['name']) === 0)
                 unset($state['peers'][$id]);
         }
-        $state['peers'][$peer] = ['instance' => $instance, 'name' => $voice['name'], 'seen' => time()];
+        $state['peers'][$peer]['seen'] = time();
         $near = [];
         foreach ($state['peers'] as $id => $other) {
             if ($id === $peer || $other['instance'] !== $instance) continue;

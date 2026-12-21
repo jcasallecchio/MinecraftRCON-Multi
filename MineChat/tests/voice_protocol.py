@@ -1,0 +1,109 @@
+"""Offline integration check. No production token, player, or web server required."""
+import http.cookiejar
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.request
+from urllib.error import HTTPError
+
+class Bedrock(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        data = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+        assert self.path == '/api/v1/voice/redeem'
+        valid = data.get('code') == '0123456789'
+        self.send_response(200 if valid else 403)
+        self.end_headers()
+        self.wfile.write(b'{"name":"Test Player"}' if valid else b'{}')
+
+def test():
+    with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0), Bedrock) as stub:
+        root = Path(tmp)
+        for name in ['bootstrap','map_players','player_positions','voice_api','voice_device','voice_lib']:
+            shutil.copy(Path(__file__).resolve().parents[2]/'MineDevWeb'/'console'/(name+'.php'),root)
+        (root/'.env').write_text('APP_SECRET='+'a'*64+'\nAPP_USERNAME=test\nAPP_PASSWORD_HASH=test\nBEDROCK_API_TOKEN=local\nBEDROCK_API_URL=http://127.0.0.1:'+str(stub.server_port))
+        threading.Thread(target=stub.serve_forever,daemon=True).start()
+        with socket.socket() as s:
+            s.bind(('127.0.0.1',0))
+            addr = '127.0.0.1:'+str(s.getsockname()[1])
+        server=subprocess.Popen(['php','-S',addr,'-t',tmp],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+        try:
+            url='http://'+addr+'/voice_api.php'
+            jar=http.cookiejar.CookieJar()
+            client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+            def session():
+                for _ in range(25):
+                    try:
+                        return json.load(client.open(url+'?action=session',timeout=3))['csrf']
+                    except OSError:
+                        time.sleep(.1)
+                raise AssertionError('PHP session unavailable')
+            csrf=session()
+            def call(action,expected=200,**more):
+                payload={'csrf':csrf,'action':action,**more}
+                try:
+                    response=client.open(urllib.request.Request(url,json.dumps(payload).encode(),{'Content-Type':'application/json'}),timeout=4)
+                except HTTPError as e:
+                    response=e
+                assert response.code==expected,(action,response.code)
+                for cookie in jar:
+                    # Only for this loopback HTTP fixture. Production is HTTPS.
+                    if cookie.name=='__Host-MineDevVoice':
+                        cookie.secure=False
+                return json.load(response)
+            assert call('device-status')['name'] is None
+            call('bind',403,csrf='bad')
+            call('bind',400,code='123')
+            call('bind',403,code='0000000000')
+            p=call('bind',code='0123456789')
+            assert p['name']=='Test Player' and p['expires']-p['linked']==31536000 and 'peer' not in p
+            assert p.keys()=={'name','linked','expires','world'}
+            jar.clear_session_cookies()
+            csrf=session()
+            assert call('device-status')==p
+            connected=call('connect')
+            assert connected['linked']==p['linked'] and connected['peer']
+            storage=root/'storage'
+            cache=storage/'map-players-main.json'
+            snapshot=dict(schema_version=2, instance_id='main', sampled_epoch=int(time.time()),
+                          refresh_seconds=30, available=True, players=[])
+            cache.write_text(json.dumps(snapshot))
+            assert call('poll')==dict(available=False, peers=[], signals=[])
+            def position(x,dimension=0):
+                return dict(x=x,y=32,z=0,dimension=dimension)
+            snapshot['players']=[dict(name='Test Player',position=position(0)),
+                                 dict(name='Player Two',position=position(39))]
+            cache.write_text(json.dumps(snapshot))
+            file=storage/'voice-state.json'
+            state=json.loads(file.read_text())
+            state['peers']['neighbor']=dict(instance='main',name='Player Two',seen=int(time.time()))
+            file.write_text(json.dumps(state))
+            assert call('poll')['peers'][0]['distance']==39
+            assert call('signal',target='neighbor',signal={'type':'ice'})['ok']
+            for pos in [position(41),position(1,1)]:
+                snapshot['players'][1]['position']=pos
+                cache.write_text(json.dumps(snapshot))
+                assert call('poll')['peers']==[]
+                call('signal',400,target='neighbor',signal={'type':'ice'})
+            assert call('forget')['ok']
+            assert connected['peer'] not in json.loads(file.read_text())['peers']
+            assert call('device-status')['name'] is None
+            call('connect',403)
+            assert call('redeem',code='0123456789')['peer']
+            assert call('leave')['ok']
+            print('PASS bind, validation, CSRF, persistence, connect, forget, web compatibility')
+        finally:
+            server.terminate()
+            server.wait()
+            stub.shutdown()
+
+if __name__=='__main__':
+    test()

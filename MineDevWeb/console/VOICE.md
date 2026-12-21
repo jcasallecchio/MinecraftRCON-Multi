@@ -1,5 +1,9 @@
 # Voz por proximidade
 
+No Android, use o [MineChat](../../MineChat/README.md) para manter a conversa enquanto joga. O app usa a mesma API do navegador a partir do MineDev Web 0.1.5. Cada dispositivo precisa de seu próprio código. A sessão de voz mais recente substitui a anterior para a mesma Gamertag no mesmo mundo.
+
+## Acesso pelo navegador
+
 1. Entre no mundo Bedrock e envie `/voz` no jogo.
 2. O servidor envia um código privado de 10 dígitos ao jogador.
 3. Abra a página HTTPS `/minedev/voice.php`, digite o código e autorize o microfone.
@@ -14,7 +18,7 @@ A voz usa WebRTC entre navegadores. O servidor de sinalização aceita pares da 
 - Fora de localhost, o navegador exige HTTPS válido para o microfone. Use o domínio HTTPS existente do MineDev.
 - Para conexões entre redes diferentes, configure um servidor STUN/TURN no `.env` do MineDev. `VOICE_STUN_URL` é opcional. Para coturn com autenticação REST, configure `VOICE_TURN_URL` e `VOICE_TURN_SECRET` com o segredo do servidor. As credenciais temporárias são emitidas apenas para sessões convidadas.
 - Sem TURN, algumas redes móveis ou NATs restritivos podem impedir a conexão. O TURN precisa estar acessível nas portas configuradas no seu servidor.
-- O navegador pode suspender áudio ou timers em segundo plano, especialmente no celular. Valide com o Minecraft aberto; se o sistema suspender a página, será necessário um aplicativo auxiliar compatível.
+- O navegador pode suspender o áudio em segundo plano, especialmente no celular. No MineChat, toque em **Ativar voz** antes de voltar ao jogo. Se quiser os controles de voz na notificação, permita as notificações do aplicativo.
 - A identidade é vinculada à GameTag pelo servidor. Quem receber o código pode usá-lo. O áudio é ponto a ponto ou passa pelo TURN, conforme a rede. A proximidade depende da cooperação dos clientes WebRTC.
 
 O add-on adiciona o behavior pack de voz ao mundo e preserva os packs existentes. A ativacao de behavior packs pode afetar conquistas. Faca backup antes da atualizacao.

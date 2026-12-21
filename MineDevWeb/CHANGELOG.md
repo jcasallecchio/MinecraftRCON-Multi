@@ -1,3 +1,11 @@
+# Histórico de versões
+
+## 0.1.5
+
+- Integra o [MineChat para Android](../MineChat/README.md) à API de voz. O jogador pode vincular o aparelho antes de ativar o microfone.
+- Mostra o mundo, a data de vínculo e a validade. Ao desvincular, o servidor revoga as sessões de voz do aparelho.
+- Mantém o fluxo de entrada pelo navegador.
+
 ## 0.1.4
 
 - Autorização de voz por !voz no chat e navegador lembrado.
@@ -6,8 +14,6 @@
 
 - Entrada autônoma na voz por link privado ou código de confirmação.
 - Remoção do controle de sono duplicado.
-
-# Histórico de versões
 
 ## 0.1.2
 

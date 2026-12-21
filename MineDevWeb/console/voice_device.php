@@ -17,6 +17,16 @@ function voice_device_cookie(string $token, int $expires): void
     ]);
 }
 
+function voice_profile(array $identity): array
+{
+    return [
+        'name' => $identity['name'],
+        'world' => bedrock_instance_config($identity['instance'])['name'] ?? $identity['instance'],
+        'linked' => $identity['linked'] ?? null,
+        'expires' => $identity['expires'],
+    ];
+}
+
 function voice_connect(array $identity): never
 {
     $peer = bin2hex(random_bytes(16));
@@ -30,5 +40,5 @@ function voice_connect(array $identity): never
     session_regenerate_id(true);
     $_SESSION['voice'] = $identity + ['peer' => $peer];
     session_write_close();
-    json_response(['ok' => true, 'peer' => $peer, 'name' => $identity['name'], 'iceServers' => voice_ice_servers($peer)]);
+    json_response(voice_profile($identity) + ['ok' => true, 'peer' => $peer, 'iceServers' => voice_ice_servers($peer)]);
 }

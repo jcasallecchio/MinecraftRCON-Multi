@@ -1,0 +1,153 @@
+package br.nom.casallecchio.minechat
+
+import android.content.Context
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import org.webrtc.*
+import org.webrtc.PeerConnection.*
+import org.webrtc.audio.JavaAudioDeviceModule
+import android.os.SystemClock
+
+data class Neighbor(val name:String,val distance:Double,val connected:Boolean=false)
+fun volumeAt(blocks:Double)=(1.0-blocks/40.0).coerceIn(0.0,1.0)
+
+// All peer operations run on Main. WebRTC callbacks only enqueue work.
+class Radio(ctx:Context, private val scope:CoroutineScope, private val session:JSONObject,
+            private val send:suspend (String,JSONObject)->Unit) {
+    private val peers=mutableMapOf<String,Link>()
+    private val self=session.getString("peer")
+    private val servers=mutableListOf<IceServer>()
+    private val factory:PeerConnectionFactory
+    private val audio:AudioSource
+    private val mic:AudioTrack
+    var muted=false
+        set(value){field=value; mic.setEnabled(!value && peers.isNotEmpty())}
+    val ignored=mutableSetOf<String>()
+    private var closed=false
+    init {
+        val list=session.getJSONArray("iceServers")
+        for(i in 0 until list.length()){
+            val s=list.getJSONObject(i)
+            servers.add(IceServer.builder(s.getString("urls")).setUsername(s.optString("username"))
+                .setPassword(s.optString("credential")).createIceServer())
+        }
+        PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
+        val adm=JavaAudioDeviceModule.builder(ctx.applicationContext).createAudioDeviceModule()
+        factory=PeerConnectionFactory.builder().setAudioDeviceModule(adm).createPeerConnectionFactory()
+        adm.release()
+        audio=factory.createAudioSource(MediaConstraints().apply {
+            listOf("googEchoCancellation","googNoiseSuppression","googAutoGainControl").forEach {
+                optional.add(MediaConstraints.KeyValuePair(it,"true"))
+            }
+        })
+        mic=factory.createAudioTrack("voice",audio)
+        mic.setEnabled(false)
+    }
+
+    private inner class Link(val id:String,var person:Neighbor):Observer {
+        val pc=checkNotNull(factory.createPeerConnection(RTCConfiguration(servers).apply {
+            sdpSemantics=SdpSemantics.UNIFIED_PLAN
+        },this))
+        var remote:AudioTrack?=null
+        var ready=false
+        var established=false
+        val pending=mutableListOf<IceCandidate>()
+        val created=SystemClock.elapsedRealtime()
+        init { pc.addTrack(mic,listOf("minechat")) }
+        fun live()=!closed && peers[id]===this
+        fun dispatch(block:suspend ()->Unit) {
+            scope.launch {
+                if(live()) try { block() } catch(e:CancellationException){throw e}
+                catch(_:Exception){drop()}
+            }
+        }
+        fun drop(){ if(live()){peers.remove(id);pc.dispose();if(peers.isEmpty()) mic.setEnabled(false)} }
+        fun gain(){remote?.setVolume(if(person.name in ignored) 0.0 else volumeAt(person.distance))}
+        fun observer(created:((SessionDescription)->Unit)?=null, applied:(()->Unit)?=null)=object:SdpObserver{
+            override fun onCreateSuccess(s:SessionDescription){dispatch{created?.invoke(s)}}
+            override fun onSetSuccess(){dispatch{applied?.invoke()}}
+            override fun onCreateFailure(error:String){dispatch{drop()}}
+            override fun onSetFailure(error:String){dispatch{drop()}}
+        }
+        fun negotiate(offer:Boolean){
+            val cb=observer(created={s->
+                pc.setLocalDescription(observer(applied={
+                    dispatch{send(id,JSONObject().put("type",s.type.canonicalForm()).put("sdp",s.description))}
+                }),s)
+            })
+            if(offer)pc.createOffer(cb,MediaConstraints()) else pc.createAnswer(cb,MediaConstraints())
+        }
+        fun receive(signal:JSONObject){
+            when(val kind=signal.optString("type")){
+                "ice"->{
+                    val c=signal.getJSONObject("candidate")
+                    val ice=IceCandidate(c.optString("sdpMid"),c.optInt("sdpMLineIndex"),c.getString("candidate"))
+                    if(ready)pc.addIceCandidate(ice) else if(pending.size<64)pending.add(ice)
+                }
+                "offer","answer"->{
+                    if((kind=="offer")!=(id<self))return
+                    pc.setRemoteDescription(observer(applied={
+                        ready=true
+                        pending.forEach{pc.addIceCandidate(it)}
+                        pending.clear()
+                        if(kind=="offer")negotiate(false)
+                    }),SessionDescription(SessionDescription.Type.fromCanonicalForm(kind),signal.getString("sdp")))
+                }
+            }
+        }
+        override fun onIceCandidate(c:IceCandidate){dispatch{
+            val candidate=JSONObject().put("candidate",c.sdp).put("sdpMid",c.sdpMid).put("sdpMLineIndex",c.sdpMLineIndex)
+            send(id,JSONObject().put("type","ice").put("candidate",candidate))
+        }}
+        override fun onAddTrack(receiver:RtpReceiver,streams:Array<out MediaStream>){
+            val track=receiver.track() as? AudioTrack ?: return
+            dispatch{remote=track;gain()}
+        }
+        override fun onIceConnectionChange(state:IceConnectionState){dispatch{
+            established=state==IceConnectionState.CONNECTED || state==IceConnectionState.COMPLETED
+            if(state==IceConnectionState.FAILED || state==IceConnectionState.CLOSED)drop()
+        }}
+        override fun onSignalingChange(state:SignalingState){}
+        override fun onIceConnectionReceivingChange(value:Boolean){}
+        override fun onIceGatheringChange(state:IceGatheringState){}
+        override fun onIceCandidatesRemoved(c:Array<out IceCandidate>){}
+        override fun onAddStream(stream:MediaStream){}
+        override fun onRemoveStream(stream:MediaStream){}
+        override fun onDataChannel(channel:DataChannel){channel.close()}
+        override fun onRenegotiationNeeded(){}
+    }
+    fun silence(name:String){if(!ignored.add(name))ignored.remove(name); peers.values.forEach{it.gain()}}
+    fun update(data:JSONObject):List<Neighbor>{
+        val near=mutableMapOf<String,Neighbor>()
+        val list=data.getJSONArray("peers")
+        if(data.getBoolean("available")) for(i in 0 until list.length()){
+            val p=list.getJSONObject(i)
+            val distance=p.getDouble("distance")
+            if(distance in 0.0..40.0)near[p.getString("id")]=Neighbor(p.getString("name"),distance)
+        }
+        peers.values.toList().forEach{link->
+            val p=near[link.id]
+            if(p==null || (!link.established && SystemClock.elapsedRealtime()-link.created>25000))link.drop()
+            else {link.person=p;link.gain()}
+        }
+        val signals=data.getJSONArray("signals")
+        for(i in 0 until signals.length()){
+            val item=signals.getJSONObject(i)
+            val id=item.getString("from")
+            val person=near[id] ?: continue
+            val signal=item.getJSONObject("signal")
+            if(signal.optString("type")=="offer" && id<self && peers[id]?.ready==true)peers[id]?.drop()
+            if(id>self && id !in peers)continue
+            peers.getOrPut(id){Link(id,person)}.receive(signal)
+        }
+        near.forEach{(id,p)-> if(self<id && id !in peers){
+            val link=Link(id,p)
+            peers[id]=link
+            link.negotiate(true)
+        }}
+        mic.setEnabled(!muted && peers.isNotEmpty())
+        return near.map{(id,p)->p.copy(connected=peers[id]?.established==true)}
+    }
+    fun reset(){peers.values.toList().forEach{it.drop()};mic.setEnabled(false)}
+    fun close(){reset();closed=true;mic.dispose();audio.dispose();factory.dispose()}
+}
