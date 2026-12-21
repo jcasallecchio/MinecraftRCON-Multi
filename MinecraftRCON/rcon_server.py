@@ -450,7 +450,7 @@ def voice_request_scheduler():
                 continue
             with SERVER_OPERATION_LOCK:
                 offset = SERVER_LOG_FILE.stat().st_size
-                if not send_console_command("querytarget @a[tag=minedev_voice_request]"):
+                if not send_console_command("testfor @a[tag=minedev_voice_request]"):
                     continue
                 lines = read_console_output(offset)
                 for name in requested_voice_names(lines, names):

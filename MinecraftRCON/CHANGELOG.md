@@ -85,3 +85,7 @@
 - Adiciona controles autenticados para iniciar, parar e reiniciar uma instância, sem encerrar as demais.
 - Adiciona o seletor de mundos ao MineDev e configura uma conexão/token por instância no `.env` privado.
 - Documenta instalação, migração de mundos, portas, encaminhamento, DuckDNS, DNS na Cloudflare e uso do painel.
+## 0.4.5
+
+- Corrige a identificação do jogador solicitado por /voz usando a resposta de testfor do Bedrock.
+

@@ -38,5 +38,6 @@ class VoicePackTests(unittest.TestCase):
                 install(root, 'Test', root)
 
     def test_only_online_names_from_json(self):
-        lines = ['Target data: [{"name":"Player One"},{"name":"Offline"},{"name":"Player One"}]']
+        lines = ['[2026-12-21 16:21:51:959 INFO] Found Player One, Offline, Player One',
+                 '[2026-12-21 16:21:51:959 ERROR] No targets matched selector']
         self.assertEqual(requested_voice_names(lines, ['Player One']), ['Player One'])

@@ -60,16 +60,15 @@ def voice_chat_name(line):
 
 
 def requested_voice_names(lines, online_names):
-    """Only accept names returned by querytarget for the tagged selector."""
-    import json
+    """Read the Bedrock testfor response for the tagged player selector."""
     allowed = {name.casefold(): name for name in online_names if NAME.fullmatch(name)}
     found = []
-    for match in re.finditer(r'"name"\s*:\s*("(?:[^"\\]|\\.)*")', "\n".join(lines)):
-        try:
-            name = json.loads(match.group(1))
-        except ValueError:
+    for line in lines:
+        match = re.fullmatch(r'\[[^\]\r\n]+ INFO\] Found (.+)', line.strip())
+        if not match:
             continue
-        canonical = allowed.get(name.casefold())
-        if canonical and canonical not in found:
-            found.append(canonical)
+        for name in match.group(1).split(','):
+            canonical = allowed.get(name.strip().casefold())
+            if canonical and canonical not in found:
+                found.append(canonical)
     return found
