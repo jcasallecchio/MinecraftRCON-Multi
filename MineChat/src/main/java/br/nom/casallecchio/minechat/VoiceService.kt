@@ -7,6 +7,9 @@ import android.os.Build
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
+import android.media.AudioRecord
+import android.media.AudioFormat
+import android.media.MediaRecorder
 
 data class VoiceState(val running:Boolean=false,val muted:Boolean=false,val title:String="Voz desligada",
                       val nearby:List<Neighbor> = emptyList(),val ignored:Set<String> = emptySet(),
@@ -24,6 +27,40 @@ class VoiceService:Service(){
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main)
     private val api by lazy { Api(applicationContext) }
     private var radio:Radio?=null
+    private var meter:AudioRecord?=null
+    private var meterJob:Job?=null
+    private fun stopMeter(){
+        meterJob?.cancel()
+        meterJob=null
+        val recorder=meter
+        meter=null
+        runCatching{recorder?.stop()}
+        recorder?.release()
+        level.value=0f
+    }
+    @Suppress("MissingPermission")
+    private fun startMeter(){
+        if(meter!=null)return
+        val size=AudioRecord.getMinBufferSize(48000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
+        if(size<=0)return
+        val recorder=runCatching{AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,48000,
+            AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(size,4096))}.getOrNull() ?: return
+        if(recorder.state!=AudioRecord.STATE_INITIALIZED){recorder.release();return}
+        try{recorder.startRecording()}catch(_:Exception){recorder.release();return}
+        meter=recorder
+        meterJob=scope.launch(Dispatchers.IO){
+            val samples=ShortArray(1024)
+            while(isActive){
+                val n=runCatching{recorder.read(samples,0,samples.size,AudioRecord.READ_NON_BLOCKING)}.getOrDefault(0)
+                if(n>0){
+                    var sum=0.0
+                    for(i in 0 until n){val v=samples[i]/32768.0;sum+=v*v}
+                    level.value=kotlin.math.sqrt(sum/n).toFloat()
+                }
+                delay(35)
+            }
+        }
+    }
     private var failure:String?=null
     private var lastNotice=""
     private val manager get()=getSystemService(NotificationManager::class.java)
@@ -82,6 +119,8 @@ class VoiceService:Service(){
                 val r=radio!!
                 val response=api.call("poll",JSONObject().put("speaking",level.value>0.025f && !state.value.muted))
                 val forced=response.optBoolean("muted")
+                val hasPeers=response.getJSONArray("peers").length()>0
+                if(hasPeers || state.value.muted || forced)stopMeter() else startMeter()
                 r.muted=state.value.muted || forced
                 val near=r.update(response)
                 val title=when{
@@ -104,6 +143,7 @@ class VoiceService:Service(){
         }
     }
     override fun onDestroy(){
+        stopMeter()
         level.value=0f
         scope.cancel()
         radio?.close()
