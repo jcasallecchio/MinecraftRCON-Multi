@@ -6,3 +6,13 @@
 .voice-settings a{color:#a7e476}
 .voice-settings [hidden]{display:none!important}
 .voice-settings #voiceInviteResult:not([hidden]){display:grid;gap:8px}
+.voice-settings{width:100%;max-width:none;box-sizing:border-box}
+.voice-table-wrap{width:100%;overflow-x:auto}
+.voice-table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+.voice-table th{color:#a9b9aa;font-size:.8rem;font-weight:600;padding:12px 10px;border-bottom:1px solid #35483a}
+.voice-table td{padding:13px 10px;border-bottom:1px solid #293a2d;color:#e0ece0;font-size:.9rem}
+.voice-table tr:last-child td{border-bottom:0}
+.voice-table button{padding:6px 10px;border-radius:7px;background:#1c3022;color:#dcebd9;cursor:pointer}
+.voice-table button:disabled{opacity:.4;cursor:default}
+.voice-table .voice-speaking,.voice-table .voice-online{color:#a7e476}
+.voice-table .voice-quiet,.voice-table .voice-offline{color:#a0aaa1}

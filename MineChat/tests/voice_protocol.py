@@ -27,7 +27,7 @@ class Bedrock(BaseHTTPRequestHandler):
 def test():
     with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0), Bedrock) as stub:
         root = Path(tmp)
-        for name in ['bootstrap','map_players','player_positions','voice_api','voice_device','voice_lib']:
+        for name in ['bootstrap','map_players','player_positions','voice_api','voice_device','voice_lib','voice_manage','voice_monitor']:
             shutil.copy(Path(__file__).resolve().parents[2]/'MineDevWeb'/'console'/(name+'.php'),root)
         (root/'.env').write_text('APP_SECRET='+'a'*64+'\nAPP_USERNAME=test\nAPP_PASSWORD_HASH=test\nBEDROCK_API_TOKEN=local\nBEDROCK_API_URL=http://127.0.0.1:'+str(stub.server_port))
         threading.Thread(target=stub.serve_forever,daemon=True).start()
@@ -71,6 +71,19 @@ def test():
             assert call('device-status')==p
             connected=call('connect')
             assert connected['linked']==p['linked'] and connected['peer']
+            (root/'fixture_login.php').write_text(
+                "<?php require __DIR__.'/bootstrap.php'; $_SESSION['authenticated']=true; "
+                "$_SESSION['username']='fixture'; echo json_encode(['csrf'=>$_SESSION['csrf']]);")
+            admin=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            auth=json.load(admin.open('http://'+addr+'/fixture_login.php'))
+            def admin_post(path, **body):
+                req=urllib.request.Request('http://'+addr+'/'+path,
+                    json.dumps(dict(**body,csrf=auth['csrf'])).encode(),{'Content-Type':'application/json'})
+                return json.load(admin.open(req))
+            devices=json.load(admin.open('http://'+addr+'/voice_manage.php'))['devices']
+            monitor=admin_post('voice_monitor.php',action='start',id=devices[0]['id'])['id']
+            admin_post('voice_monitor.php',action='signal',monitor=monitor,signal={'type':'offer','sdp':'fixture'})
+            admin_post('voice_monitor.php',action='stop',monitor=monitor)
             storage=root/'storage'
             cache=storage/'map-players-main.json'
             snapshot=dict(schema_version=2, instance_id='main', sampled_epoch=int(time.time()),

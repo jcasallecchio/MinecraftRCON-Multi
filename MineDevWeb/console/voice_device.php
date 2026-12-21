@@ -35,7 +35,7 @@ function voice_connect(array $identity): never
             if ($other['instance'] === $identity['instance'] && strcasecmp($other['name'], $identity['name']) === 0)
                 unset($state['peers'][$id]);
         }
-        $state['peers'][$peer] = $identity + ['seen' => time()];
+        $state['peers'][$peer] = $identity + ['seen' => time(), 'started' => time()];
     });
     session_regenerate_id(true);
     $_SESSION['voice'] = $identity + ['peer' => $peer];

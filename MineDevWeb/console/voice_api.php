@@ -131,6 +131,10 @@ try {
             $distance = voice_distance($position, voice_position($snapshot, $other['name']));
             if ($distance !== null && $distance <= 40) $near[$id] = ['id' => $id, 'name' => $other['name'], 'distance' => round($distance, 1)];
         }
+        foreach ($state['monitors'] as $id => $monitor) {
+            if ($monitor['target'] === $peer)
+                $near[$id] = ['id'=>$id, 'name'=>'Monitor administrativo', 'distance'=>0];
+        }
         if ($action === 'signal') {
             $target = (string)($input['target'] ?? '');
             $signal = $input['signal'] ?? null;

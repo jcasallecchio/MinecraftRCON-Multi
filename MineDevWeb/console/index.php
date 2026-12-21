@@ -23,7 +23,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="stylesheet" href="assets/app.css?v=35">
-  <link rel="stylesheet" href="assets/voice-admin.css">
+  <link rel="stylesheet" href="assets/voice-admin.css?v=2">
 </head>
 <body class="<?= $isAuthenticated ? 'authenticated' : 'guest' ?>">
   <div class="ambient ambient-one"></div>
@@ -184,13 +184,10 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
         <footer class="page-footer"><span>MINEDEV <b>·</b> CONTROLE LOCAL DO SERVIDOR</span><span>BEDROCK API <b>V1</b></span></footer>
         <section class="view" id="view-voice" data-view="voice">
           <article class="terminal-card voice-settings">
-            <h2>Voz por proximidade</h2>
-            <p>Os jogadores enviam /voz no jogo e usam o código privado na página de voz.</p>
-            <p><a href="voice.php" target="_blank" rel="noopener noreferrer">Abrir página de voz ↗</a></p>
             <p id="voiceAdminStatus" role="status" aria-live="polite"></p>
             <h3>Jogadores vinculados</h3>
             <div id="voiceDevices"></div>
-            <script src="assets/voice-devices.js" defer></script>
+            <script src="assets/voice-devices.js?v=2" defer></script>
           </article>
         </section>
       </main>
