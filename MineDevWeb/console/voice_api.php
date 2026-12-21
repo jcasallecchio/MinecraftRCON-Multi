@@ -32,7 +32,7 @@ try {
         }
         if ($action === 'device-status') json_response(['name' => $identity['name'] ?? null]);
         if (!$identity || !bedrock_instance_config($identity['instance']))
-            json_response(['error' => 'Dispositivo não reconhecido. Use /m:voz no jogo.'], 403);
+            json_response(['error' => 'Dispositivo não reconhecido. Use /voz no jogo.'], 403);
         voice_device_cookie((string)$_COOKIE[VOICE_DEVICE_COOKIE], time() + VOICE_DEVICE_LIFETIME);
         voice_connect($identity);
     }
@@ -66,7 +66,7 @@ try {
                 break;
             }
         }
-        if (!$identity) json_response(['error' => 'Código inválido ou expirado. Envie /m:voz no jogo novamente.'], 403);
+        if (!$identity) json_response(['error' => 'Código inválido ou expirado. Envie /voz no jogo novamente.'], 403);
         $token = bin2hex(random_bytes(32));
         $hash = hash('sha256', $token);
         $old = voice_device_hash();

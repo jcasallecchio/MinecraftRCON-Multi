@@ -21,7 +21,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   <main class="voice-card">
     <p class="voice-brand">MINEDEV / VOZ</p>
     <h1>Voz por proximidade</h1>
-    <p>Dentro do Minecraft, envie <strong>/m:voz</strong> no jogo. Digite aqui o código privado recebido no jogo.</p>
+    <p>Dentro do Minecraft, envie <strong>/voz</strong> no jogo. Digite aqui o código privado recebido no jogo.</p>
     <form id="voiceJoin">
       <label for="voiceCode">Código de 10 dígitos</label>
       <input id="voiceCode" inputmode="numeric" autocomplete="one-time-code" required maxlength="10" pattern="[0-9]{10}">

@@ -185,7 +185,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
         <section class="view" id="view-voice" data-view="voice">
           <article class="terminal-card voice-settings">
             <h2>Voz por proximidade</h2>
-            <p>Os jogadores enviam /m:voz no jogo e usam o código privado na página de voz.</p>
+            <p>Os jogadores enviam /voz no jogo e usam o código privado na página de voz.</p>
             <p><a href="voice.php" target="_blank" rel="noopener noreferrer">Abrir página de voz ↗</a></p>
             <p id="voiceAdminStatus" role="status" aria-live="polite"></p>
           </article>

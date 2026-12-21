@@ -1,11 +1,11 @@
 # Voz por proximidade
 
-1. Entre no mundo Bedrock e envie `/m:voz` no jogo.
+1. Entre no mundo Bedrock e envie `/voz` no jogo.
 2. O servidor envia um código privado de 10 dígitos ao jogador.
 3. Abra a página HTTPS `/minedev/voice.php`, digite o código e autorize o microfone.
 4. O navegador fica autorizado por até um ano, renovado ao conectar. Nas próximas visitas basta conectar. Use **Esquecer este dispositivo** em computadores compartilhados.
 
-O código expira em cinco minutos e só pode ser usado uma vez. O servidor precisa de `online-mode=true`. O código é vinculado à GameTag identificada pelo Bedrock. A autorização é armazenada em cookie seguro neste navegador. Se apagar cookies ou trocar de navegador, envie `/m:voz` novamente.
+O código expira em cinco minutos e só pode ser usado uma vez. O servidor precisa de `online-mode=true`. O código é vinculado à GameTag identificada pelo Bedrock. A autorização é armazenada em cookie seguro neste navegador. Se apagar cookies ou trocar de navegador, envie `/voz` novamente.
 
 A voz usa WebRTC entre navegadores. O servidor de sinalização aceita pares da mesma instância e dimensão, a até 40 blocos. O volume diminui com a distância. Posições vêm do `querytarget` do Bedrock e são amostradas periodicamente. Se estiverem indisponíveis, a conexão de voz é suspensa. O áudio não é gravado pelo MineDev.
 
@@ -18,3 +18,5 @@ A voz usa WebRTC entre navegadores. O servidor de sinalização aceita pares da 
 - A identidade é vinculada à GameTag pelo servidor. Quem receber o código pode usá-lo. O áudio é ponto a ponto ou passa pelo TURN, conforme a rede. A proximidade depende da cooperação dos clientes WebRTC.
 
 O add-on adiciona o behavior pack de voz ao mundo e preserva os packs existentes. A ativacao de behavior packs pode afetar conquistas. Faca backup antes da atualizacao.
+
+Se houver conflito com outro comando voz, use /m:voz.
