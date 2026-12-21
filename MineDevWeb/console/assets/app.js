@@ -146,7 +146,7 @@
     }
     $$('.tab').forEach(tab => tab.classList.toggle('active', tab.dataset.tab === name));
     $$('.view').forEach(view => view.classList.toggle('active', view.dataset.view === name));
-    const titles = { console: 'Visão geral', map: 'Mapa', stats: 'Estatísticas', commands: 'Referência', properties: 'Configuração', history: 'Histórico' };
+    const titles = { console: 'Visão geral', map: 'Mapa', stats: 'Estatísticas', commands: 'Referência', properties: 'Configuração', voice: 'Voz e sono', history: 'Histórico' };
     $('#pageTitle').textContent = titles[name] || 'Visão geral';
     if (name === 'history' && historyRecords.length === 0) loadHistory(true);
     if (name === 'map') loadMapStatus(true);

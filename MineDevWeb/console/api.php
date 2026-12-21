@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require __DIR__ . DIRECTORY_SEPARATOR . 'bootstrap.php';
 require __DIR__ . DIRECTORY_SEPARATOR . 'map_players.php';
+require __DIR__ . DIRECTORY_SEPARATOR . 'player_positions.php';
+require __DIR__ . DIRECTORY_SEPARATOR . 'voice_lib.php';
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 $action = (string)($_GET['action'] ?? '');
@@ -77,6 +79,45 @@ if ($action === 'login') {
 require_login();
 if ($method !== 'GET') {
     require_csrf(read_payload());
+}
+
+if ($action === 'voice-invite') {
+    reject_method('POST');
+    $input = read_payload();
+    $instanceId = (string)($_GET['instance_id'] ?? '');
+    $name = trim((string)($input['name'] ?? ''));
+    if (!preg_match('/^[A-Za-z0-9_ ]{1,16}$/D', $name) || bedrock_instance_config($instanceId) === null)
+        json_response(['error' => ['message' => 'Jogador ou instância inválidos.']], 400);
+    try {
+        $snapshot = player_positions_snapshot($instanceId);
+        $matched = null;
+        if (!empty($snapshot['available']) && time() - (int)$snapshot['sampled_epoch'] <= 35) {
+            foreach ($snapshot['players'] as $player) if (strcasecmp($player['name'], $name) === 0) $matched = $player['name'];
+        }
+        if ($matched === null) json_response(['error' => ['message' => 'Jogador não está online.']], 409);
+        $code = bin2hex(random_bytes(32));
+        voice_state(static function (array &$state) use ($code, $instanceId, $matched): void {
+            if (count($state['invites']) >= 200) throw new RuntimeException('Too many invites');
+            $state['invites'][hash('sha256', $code)] = ['instance' => $instanceId, 'name' => $matched, 'expires' => time() + 600];
+        });
+        audit_event(authenticated_actor(), 'voice_invite', '', 'success', 'Instância ' . $instanceId);
+        json_response(['code' => $code, 'expires_in' => 600]);
+    } catch (Throwable $error) {
+        json_response(['error' => ['message' => 'Não foi possível criar o convite.']], 503);
+    }
+}
+
+if ($action === 'sleep-rule') {
+    reject_method('POST');
+    $input = read_payload();
+    $instanceId = (string)($_GET['instance_id'] ?? '');
+    $percentage = $input['percentage'] ?? null;
+    if (!is_int($percentage) || $percentage < 0 || $percentage > 100 || bedrock_instance_config($instanceId) === null)
+        json_response(['error' => ['message' => 'Percentual ou instância inválidos.']], 400);
+    $result = bedrock_request('/api/v1/commands', 'POST', ['command' => 'gamerule playerssleepingpercentage ' . $percentage], $instanceId);
+    if (!$result['ok']) bedrock_failure($result);
+    audit_event(authenticated_actor(), 'sleep_rule', '', !empty($result['data']['sent']) ? 'sent' : 'failed', 'Instância ' . $instanceId);
+    json_response(['sent' => !empty($result['data']['sent']), 'output' => $result['data']['console_output'] ?? []]);
 }
 
 if ($action === 'logout') {
@@ -247,71 +288,75 @@ if ($action === 'map-players') {
     if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,31}$/', $instanceId) || bedrock_instance_config($instanceId) === null) {
         json_response(['error' => ['code' => 'invalid_instance', 'message' => 'Instância inválida.']], 400);
     }
-    $cachePath = STORAGE_DIR . DIRECTORY_SEPARATOR . 'map-players-' . $instanceId . '.json';
-    $lockPath = STORAGE_DIR . DIRECTORY_SEPARATOR . 'map-players-' . $instanceId . '.lock';
-    $lock = fopen($lockPath, 'c');
-    if ($lock === false || !flock($lock, LOCK_EX)) {
-        json_response(['error' => ['code' => 'map_players_unavailable', 'message' => 'Não foi possível consultar os jogadores.']], 503);
-    }
     try {
-        $cached = is_file($cachePath) ? json_decode((string)file_get_contents($cachePath), true) : null;
-        $now = time();
-        if (is_array($cached) && ($cached['schema_version'] ?? null) === 2 && ($cached['instance_id'] ?? null) === $instanceId &&
-            isset($cached['sampled_epoch'], $cached['refresh_seconds']) &&
-            is_int($cached['sampled_epoch']) && is_int($cached['refresh_seconds']) &&
-            $now >= $cached['sampled_epoch'] && $now - $cached['sampled_epoch'] < $cached['refresh_seconds']) {
-            $snapshot = $cached;
-        } else {
-            $telemetry = bedrock_request('/api/v1/telemetry', 'GET', null, $instanceId);
-            $players = $telemetry['data']['players'] ?? [];
-            $names = is_array($players['names'] ?? null) ? array_values(array_filter($players['names'], 'is_string')) : [];
-            $onlineCount = (int)($players['online_count'] ?? 0);
-            $ready = $telemetry['ok'] && ($telemetry['data']['server']['status'] ?? null) === 'running' &&
-                ($players['stale'] ?? true) === false && $onlineCount >= 0 && $onlineCount <= 100 &&
-                count($names) === $onlineCount && count(array_unique(array_map('strtolower', $names))) === $onlineCount;
-            $refreshSeconds = $ready ? max(6, min(30, 3 * max(1, $onlineCount))) : 5;
-            $located = [];
-            if ($ready) {
-                foreach ($names as $name) {
-                    $position = null;
-                    $command = querytarget_command($name);
-                    if ($command !== null) {
-                        $result = bedrock_request('/api/v1/commands', 'POST', ['command' => $command], $instanceId);
-                        if ($result['ok'] && !empty($result['data']['sent']) && is_array($result['data']['console_output'] ?? null)) {
-                            $position = parse_querytarget_position($result['data']['console_output']);
-                        }
-                    }
-                    $located[] = [
-                        'name' => $name,
-                        'position' => $position,
-                        'block' => $position !== null ? querytarget_block_position($position) : null,
-                    ];
-                }
-            }
-            $snapshot = [
-                'schema_version' => 2,
-                'instance_id' => $instanceId,
-                'available' => $ready,
-                'online_count' => $ready ? $onlineCount : null,
-                'players' => $located,
-                'sampled_at' => gmdate('c'),
-                'sampled_epoch' => time(),
-                'refresh_seconds' => $refreshSeconds,
-                'source' => 'querytarget',
-            ];
-            $temporary = $cachePath . '.' . bin2hex(random_bytes(6)) . '.tmp';
-            if (file_put_contents($temporary, json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) !== false) {
-                if (!rename($temporary, $cachePath)) @unlink($temporary);
-            }
-            if (is_file($temporary)) @unlink($temporary);
-        }
-    } finally {
-        flock($lock, LOCK_UN);
-        fclose($lock);
+        $snapshot = player_positions_snapshot($instanceId);
+    } catch (Throwable $error) {
+        json_response(['error' => ['code' => 'map_players_unavailable', 'message' => 'Falha ao consultar jogadores.']], 503);
     }
     unset($snapshot['sampled_epoch']);
     header('Cache-Control: no-store');
     json_response($snapshot);
+}
+
+if ($action === 'map-markers') {
+    if (!in_array($method, ['GET', 'PUT'], true)) {
+        header('Allow: GET, PUT');
+        json_response(['error' => ['code' => 'method_not_allowed', 'message' => 'Método não permitido.']], 405);
+    }
+    $instanceId = (string)($_GET['instance_id'] ?? '');
+    if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,31}$/', $instanceId) || bedrock_instance_config($instanceId) === null) {
+        json_response(['error' => ['code' => 'invalid_instance', 'message' => 'Instância inválida.']], 400);
+    }
+    $path = STORAGE_DIR . DIRECTORY_SEPARATOR . 'map-markers-' . $instanceId . '.json';
+    $readMarkers = static function () use ($path): array {
+        if (!is_file($path)) return [];
+        $decoded = json_decode((string)file_get_contents($path), true);
+        return is_array($decoded) && array_is_list($decoded) ? $decoded : [];
+    };
+    if ($method === 'GET') {
+        $markers = with_storage_lock($readMarkers);
+        json_response(['markers' => $markers, 'revision' => hash('sha256', json_encode($markers))]);
+    }
+    $payload = read_payload();
+    $markers = $payload['markers'] ?? null;
+    if (!is_array($markers) || !array_is_list($markers) || count($markers) > 100) {
+        json_response(['error' => ['code' => 'invalid_markers', 'message' => 'Lista de marcadores inválida ou muito grande.']], 400);
+    }
+    $validated = [];
+    $seen = [];
+    foreach ($markers as $marker) {
+        if (!is_array($marker) || !isset($marker['id'], $marker['name'], $marker['x'], $marker['z']) ||
+            !is_string($marker['id']) || !preg_match('/^[a-f0-9]{16,32}$/', $marker['id']) || isset($seen[$marker['id']]) ||
+            !is_string($marker['name']) || trim($marker['name']) === '' ||
+            preg_match('//u', $marker['name']) !== 1 || preg_match_all('/./us', $marker['name']) > 64 ||
+            !is_numeric($marker['x']) || !is_numeric($marker['z']) ||
+            !is_finite((float)$marker['x']) || !is_finite((float)$marker['z']) ||
+            abs((float)$marker['x']) > 30000000 || abs((float)$marker['z']) > 30000000) {
+            json_response(['error' => ['code' => 'invalid_marker', 'message' => 'Um marcador contém nome ou coordenadas inválidas.']], 400);
+        }
+        $seen[$marker['id']] = true;
+        $validated[] = [
+            'id' => $marker['id'],
+            'name' => trim($marker['name']),
+            'x' => (int)round((float)$marker['x']),
+            'z' => (int)round((float)$marker['z']),
+        ];
+    }
+    $expectedRevision = (string)($payload['revision'] ?? '');
+    $result = with_storage_lock(static function () use ($readMarkers, $expectedRevision, $validated, $path): array {
+        $current = $readMarkers();
+        if (!hash_equals(hash('sha256', json_encode($current)), $expectedRevision)) return ['conflict' => true];
+        $temp = $path . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        if (file_put_contents($temp, json_encode($validated, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) === false || !rename($temp, $path)) {
+            @unlink($temp);
+            throw new RuntimeException('Não foi possível salvar os marcadores.');
+        }
+        if (DIRECTORY_SEPARATOR !== '\\') @chmod($path, 0600);
+        return ['markers' => $validated, 'revision' => hash('sha256', json_encode($validated))];
+    });
+    if (isset($result['conflict'])) json_response(['error' => ['code' => 'markers_conflict', 'message' => 'Os marcadores mudaram em outra sessão. Recarregue a lista.']], 409);
+    audit_event(authenticated_actor(), 'map_markers_save', '', 'success', 'Instância ' . $instanceId . '; ' . count($validated) . ' marcadores');
+    json_response($result);
 }
 
 if ($action === 'seed-layer') {

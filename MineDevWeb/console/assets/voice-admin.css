@@ -1,0 +1,8 @@
+.voice-settings{padding:20px;display:grid;gap:10px;max-width:680px}
+.voice-settings h2{font-size:1.15rem;margin:8px 0 0;color:#cce5c7}
+.voice-settings p,.voice-settings label{font-size:.9rem;color:#9eb0a1;margin:0}
+.voice-settings input{width:100%;max-width:420px;min-height:40px;padding:8px 10px;background:#141e17;border:1px solid #35483a;border-radius:8px;color:#e0ece0}
+.voice-settings button{justify-self:start;border:1px solid #35483a}
+.voice-settings a{color:#a7e476}
+.voice-settings [hidden]{display:none!important}
+.voice-settings #voiceInviteResult:not([hidden]){display:grid;gap:8px}

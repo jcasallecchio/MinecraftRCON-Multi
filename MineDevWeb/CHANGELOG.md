@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.1.2
+
+- Adiciona controles de sono por instância e voz por proximidade via WebRTC.
+- Inclui convites individuais de uso único e documentação de HTTPS e TURN.
+
 ## 0.1.1
 
 - Aceita também `unmined.index.html` nos snapshots de versões do uNmINeD que usam esse nome.
