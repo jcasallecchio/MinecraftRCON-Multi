@@ -4,7 +4,6 @@ declare(strict_types=1);
 require __DIR__ . DIRECTORY_SEPARATOR . 'bootstrap.php';
 require __DIR__ . DIRECTORY_SEPARATOR . 'map_players.php';
 require __DIR__ . DIRECTORY_SEPARATOR . 'player_positions.php';
-require __DIR__ . DIRECTORY_SEPARATOR . 'voice_lib.php';
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 $action = (string)($_GET['action'] ?? '');
@@ -79,45 +78,6 @@ if ($action === 'login') {
 require_login();
 if ($method !== 'GET') {
     require_csrf(read_payload());
-}
-
-if ($action === 'voice-invite') {
-    reject_method('POST');
-    $input = read_payload();
-    $instanceId = (string)($_GET['instance_id'] ?? '');
-    $name = trim((string)($input['name'] ?? ''));
-    if (!preg_match('/^[A-Za-z0-9_ ]{1,16}$/D', $name) || bedrock_instance_config($instanceId) === null)
-        json_response(['error' => ['message' => 'Jogador ou instância inválidos.']], 400);
-    try {
-        $snapshot = player_positions_snapshot($instanceId);
-        $matched = null;
-        if (!empty($snapshot['available']) && time() - (int)$snapshot['sampled_epoch'] <= 35) {
-            foreach ($snapshot['players'] as $player) if (strcasecmp($player['name'], $name) === 0) $matched = $player['name'];
-        }
-        if ($matched === null) json_response(['error' => ['message' => 'Jogador não está online.']], 409);
-        $code = bin2hex(random_bytes(32));
-        voice_state(static function (array &$state) use ($code, $instanceId, $matched): void {
-            if (count($state['invites']) >= 200) throw new RuntimeException('Too many invites');
-            $state['invites'][hash('sha256', $code)] = ['instance' => $instanceId, 'name' => $matched, 'expires' => time() + 600];
-        });
-        audit_event(authenticated_actor(), 'voice_invite', '', 'success', 'Instância ' . $instanceId);
-        json_response(['code' => $code, 'expires_in' => 600]);
-    } catch (Throwable $error) {
-        json_response(['error' => ['message' => 'Não foi possível criar o convite.']], 503);
-    }
-}
-
-if ($action === 'sleep-rule') {
-    reject_method('POST');
-    $input = read_payload();
-    $instanceId = (string)($_GET['instance_id'] ?? '');
-    $percentage = $input['percentage'] ?? null;
-    if (!is_int($percentage) || $percentage < 0 || $percentage > 100 || bedrock_instance_config($instanceId) === null)
-        json_response(['error' => ['message' => 'Percentual ou instância inválidos.']], 400);
-    $result = bedrock_request('/api/v1/commands', 'POST', ['command' => 'gamerule playerssleepingpercentage ' . $percentage], $instanceId);
-    if (!$result['ok']) bedrock_failure($result);
-    audit_event(authenticated_actor(), 'sleep_rule', '', !empty($result['data']['sent']) ? 'sent' : 'failed', 'Instância ' . $instanceId);
-    json_response(['sent' => !empty($result['data']['sent']), 'output' => $result['data']['console_output'] ?? []]);
 }
 
 if ($action === 'logout') {

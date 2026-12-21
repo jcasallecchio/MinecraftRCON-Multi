@@ -120,7 +120,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
           <button class="tab" data-tab="stats" type="button"><span>▤</span> Estatísticas</button>
           <button class="tab" data-tab="commands" type="button"><span>⌕</span> Comandos & glossário</button>
           <button class="tab" data-tab="properties" type="button"><span>⚙</span> Configuração</button>
-          <button class="tab" data-tab="voice" type="button"><span>◉</span> Voz e sono</button>
+          <button class="tab" data-tab="voice" type="button"><span>◉</span> Voz por proximidade</button>
           <button class="tab" data-tab="history" type="button"><span>◷</span> Histórico <i><?= $LOG_RETENTION_DAYS ?>d</i></button>
         </nav>
 
@@ -184,21 +184,8 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
         <footer class="page-footer"><span>MINEDEV <b>·</b> CONTROLE LOCAL DO SERVIDOR</span><span>BEDROCK API <b>V1</b></span></footer>
         <section class="view" id="view-voice" data-view="voice">
           <article class="terminal-card voice-settings">
-            <h2>Sono do mundo</h2>
-            <p>Com 0%, basta um jogador dormir para amanhecer.</p>
-            <label for="sleepPercentage">Percentual necessário</label>
-            <input id="sleepPercentage" type="number" min="0" max="100" value="0">
-            <button class="ghost-button" id="saveSleep" type="button">Aplicar ao mundo</button>
             <h2>Voz por proximidade</h2>
-            <p>Gere um convite individual para um jogador online. O código é de uso único e expira em 10 minutos.</p>
-            <label for="voicePlayer">Nome do jogador</label>
-            <input id="voicePlayer" maxlength="16" autocomplete="off" placeholder="Gamertag">
-            <button class="ghost-button" id="createVoiceInvite" type="button">Gerar convite</button>
-            <div id="voiceInviteResult" hidden>
-              <label for="voiceInviteCode">Código privado</label>
-              <input id="voiceInviteCode" readonly autocomplete="off">
-              <button class="ghost-button" id="copyVoiceInvite" type="button">Copiar código</button>
-            </div>
+            <p>Os jogadores podem entrar pela página de voz e confirmar sua GameTag com um código recebido no Minecraft.</p>
             <p><a href="voice.php" target="_blank" rel="noopener noreferrer">Abrir página de voz ↗</a></p>
             <p id="voiceAdminStatus" role="status" aria-live="polite"></p>
           </article>
@@ -208,6 +195,6 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   </div>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
 <script src="assets/app.js?v=31" defer></script>
-<script src="assets/voice-admin.js" defer></script>
+
 </body>
 </html>

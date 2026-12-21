@@ -1,19 +1,13 @@
-# Voz por proximidade e sono
+# Voz por proximidade
 
-No MineDev, abra **Voz e sono** e selecione a instância no topo.
+1. Abra a página de voz pelo link no MineDev ou pelo endereço HTTPS `/minedev/voice.php`.
+2. Selecione o mundo e informe sua GameTag enquanto estiver online.
+3. Solicite a entrada e abra o link da mensagem privada no Minecraft.
+4. Toque em conectar e permita o microfone. Ele começa mutado. Se o jogo não abrir links, use o código de oito dígitos da mesma mensagem na página que fez a solicitação.
 
-## Sono
+Configure `VOICE_PUBLIC_URL` com a URL HTTPS completa de `voice.php` para enviar links de uso único. Sem essa opção, o servidor envia apenas o código. O link expira em cinco minutos e pode ser aberto em outro navegador. O código de oito dígitos é válido somente na sessão que o solicitou. Há limites de tentativas e de envio por jogador e endereço. O servidor envia a mensagem pelo comando privado `tell`. Administradores com acesso aos logs do RCON podem ver o comando e o código durante sua validade. Use HTTPS e restrinja o acesso aos logs e ao RCON.
 
-Informe o percentual e aplique. Com 0, um jogador dormindo basta. O comando é enviado ao Bedrock da instância selecionada. Confira a resposta exibida no console e consulte `gamerule playerssleepingpercentage` se necessário. As permissões e regras do mundo continuam valendo.
-
-## Voz
-
-1. Com o jogador online, o administrador informa o Gamertag e gera um convite.
-2. Compartilhe o código em canal privado. Ele expira em dez minutos e só pode ser usado uma vez.
-3. O jogador abre `/minedev/voice.php` pelo endereço HTTPS do MineDev, cola o código e permite o microfone.
-4. O microfone começa mutado. O jogador pode ativá-lo e controlar a reprodução.
-
-A voz usa WebRTC entre navegadores. O servidor de sinalização aceita pares da mesma instância e dimensão, a até 40 blocos. O volume diminui com a distância. Posições vêm do `querytarget` do Bedrock e são amostradas periodicamente; se estiverem indisponíveis, a conexão de voz é suspensa. O áudio não é gravado pelo MineDev.
+A voz usa WebRTC entre navegadores. O servidor de sinalização aceita pares da mesma instância e dimensão, a até 40 blocos. O volume diminui com a distância. Posições vêm do `querytarget` do Bedrock e são amostradas periodicamente. Se estiverem indisponíveis, a conexão de voz é suspensa. O áudio não é gravado pelo MineDev.
 
 ## Rede e limitações
 

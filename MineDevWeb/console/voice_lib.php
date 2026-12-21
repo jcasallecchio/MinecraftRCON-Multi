@@ -10,9 +10,10 @@ function voice_state(callable $callback): mixed
     try {
         $state = is_file($path) ? json_decode((string)file_get_contents($path), true) : [];
         if (!is_array($state)) throw new RuntimeException('Invalid voice storage');
-        $state += ['invites' => [], 'peers' => [], 'signals' => [], 'attempts' => []];
+        $state += ['invites' => [], 'peers' => [], 'signals' => [], 'attempts' => [], 'links' => []];
         $now = time();
         foreach ($state['invites'] as $id => $item) if ($item['expires'] < $now) unset($state['invites'][$id]);
+        foreach ($state['links'] as $id => $item) if ($item['expires'] < $now) unset($state['links'][$id]);
         foreach ($state['peers'] as $id => $item) if ($item['seen'] < $now - 35) unset($state['peers'][$id]);
         foreach ($state['signals'] as $id => $item) if ($item['time'] < $now - 30) unset($state['signals'][$id]);
         foreach ($state['attempts'] as $id => $item) if ($item['time'] < $now - 300) unset($state['attempts'][$id]);

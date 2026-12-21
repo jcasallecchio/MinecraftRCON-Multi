@@ -1,3 +1,8 @@
+## 0.1.3
+
+- Entrada autônoma na voz por link privado ou código de confirmação.
+- Remoção do controle de sono duplicado.
+
 # Histórico de versões
 
 ## 0.1.2
