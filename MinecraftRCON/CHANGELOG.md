@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.4.2 - Atualizacao automatica do IP publico
+- Verifica o hostname publico a cada 60 segundos e confirma mudancas em duas consultas consecutivas.
+- Reinicia apenas a instancia afetada com encerramento seguro para atualizar o anuncio NetherNet.
+- Mantem a instancia ativa se o DNS estiver indisponivel ou retornar um endereco invalido.
+
 ## 0.4.1 — Corrige permissões da fila do mapa
 - O worker aguarda a fila `storage/seed-jobs` ser criada pelo MineDev Web, evitando criá-la como root e bloquear gravações do PHP.
 - Preserva o processamento de setores no Home Assistant e retorna um erro controlado se o PHP não conseguir enfileirar o trabalho.

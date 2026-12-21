@@ -572,23 +572,63 @@ stop_server_gracefully() {
   log $YELLOW "Solicitando encerramento seguro do servidor Bedrock..."
   screen -S "$session_id" -X stuff $'stop\r' || true
   for attempt in {1..60}; do
-    server_session_exists || break
+    server_session_exists || return 0
     sleep 1
   done
+  ! server_session_exists
 }
 
 shutdown_addon() {
   stop_server_gracefully
   kill -TERM "$RCON_PID" 2>/dev/null || true
 }
-trap shutdown_addon TERM INT
+trap 'shutdown_addon; exit 0' TERM INT
 
+# Resolve periodically because the public IPv4 can change while Bedrock is running.
+# A changed address requires a graceful restart for NetherNet to advertise it.
+advertised_ip="${BEDROCK_PUBLIC_IP:--}"
+dns_candidate=""
+dns_confirmations=0
+next_dns_check=$((SECONDS + 60))
 restart_delay=5
 last_server_started=$SECONDS
 while kill -0 "$RCON_PID" 2>/dev/null; do
   if [[ -e "$SERVER_DIR/.maintenance" ]]; then
     sleep 1
     continue
+  fi
+  if (( SECONDS >= next_dns_check )); then
+    next_dns_check=$((SECONDS + 60))
+    if current_ip=$(python3 /public_address.py resolve /data/options.json 2>/dev/null); then
+      if [[ "$current_ip" == "$advertised_ip" ]]; then
+        dns_candidate=""
+        dns_confirmations=0
+      else
+        if [[ "$current_ip" == "$dns_candidate" ]]; then
+          dns_confirmations=$((dns_confirmations + 1))
+        else
+          dns_candidate="$current_ip"
+          dns_confirmations=1
+        fi
+        if (( dns_confirmations >= 2 )) && server_session_exists && [[ ! -e "$SERVER_DIR/.maintenance" ]]; then
+          log $YELLOW "IP publico mudou para $current_ip. Reiniciando esta instancia para atualizar o anuncio NetherNet."
+          if stop_server_gracefully; then
+            if python3 /public_address.py update "$SERVER_DIR/server.properties" "$current_ip" "$BEDROCK_PORT"; then
+              advertised_ip="$current_ip"
+              dns_candidate=""
+              dns_confirmations=0
+            else
+              log $RED "Falha ao gravar o IP publico. O watchdog tentara recuperar a instancia."
+            fi
+          else
+            log $RED "O servidor nao encerrou no prazo. O endereco nao foi alterado."
+          fi
+        fi
+      fi
+    else
+      dns_candidate=""
+      dns_confirmations=0
+    fi
   fi
   if ! server_session_exists; then
     if (( SECONDS - last_server_started >= 300 )); then

@@ -165,3 +165,9 @@ Para criar a camada inicial de biomas e slime chunks de uma instância nova, use
 O motor Helix gera chunks Bedrock 1.26.60 e detecta osso fossilizado, blocos de minério bruto de ferro/cobre e bolsões subterrâneos de ar. O servidor usado pelo projeto é 1.26.66.1; diferenças de versão e pacotes de comportamento que alterem a geração podem alterar resultados. A varredura dos novos marcadores exige gerar o terreno completo dos setores solicitados e pode levar vários minutos por setor; os resultados ficam em `seed-features-<instância>-<revisão>/` e são reutilizados em consultas seguintes. O mapa só solicita esses setores quando um desses filtros está ativo.
 
 O gerador Helix e os dados correspondentes estão sob PolyForm Noncommercial 1.0.0, com permissões adicionais. As licenças, permissões e avisos obrigatórios ficam em `/usr/share/licenses/helix-bedrock/` dentro da imagem do add-on. Leia esses termos antes de redistribuir o add-on em um contexto comercial.
+
+## Atualização automática do IP público
+
+Com `public_hostname` configurado, cada instância consulta o DNS a cada 60 segundos. Após duas respostas consecutivas com o mesmo IPv4 público diferente do anunciado, o add-on encerra a instância com segurança, atualiza `server-udp-ports` e a inicia novamente. Isso desconecta os jogadores daquela instância. O RCON permanece ativo. Consultas com falha ou IP inválido preservam o endereço anterior e serão repetidas. Durante manutenção, a verificação aguarda.
+
+Configure o hostname para acompanhar o IPv4 público, por exemplo com DuckDNS e um registro DNS Only no Cloudflare. O atualizador do DuckDNS deve continuar ativo. Portas TCP e UDP precisam permanecer encaminhadas no roteador. O mecanismo não altera registros DNS ou regras do roteador.
