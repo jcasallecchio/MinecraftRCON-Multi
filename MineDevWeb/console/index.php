@@ -23,7 +23,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="stylesheet" href="assets/app.css?v=35">
-  <link rel="stylesheet" href="assets/voice-admin.css?v=2">
+  <link rel="stylesheet" href="assets/voice-admin.css?v=3">
 </head>
 <body class="<?= $isAuthenticated ? 'authenticated' : 'guest' ?>">
   <div class="ambient ambient-one"></div>
@@ -181,15 +181,14 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
           <div class="catalog-note"><span>🔒</span><span>Senha, token e cabeçalhos de autenticação nunca são registrados. Os comandos e retornos do servidor são mantidos para auditoria por até <?= $LOG_RETENTION_DAYS ?> dia(s).</span></div>
         </section>
 
-        <footer class="page-footer"><span>MINEDEV <b>·</b> CONTROLE LOCAL DO SERVIDOR</span><span>BEDROCK API <b>V1</b></span></footer>
         <section class="view" id="view-voice" data-view="voice">
           <article class="terminal-card voice-settings">
             <p id="voiceAdminStatus" role="status" aria-live="polite"></p>
-            <h3>Jogadores vinculados</h3>
             <div id="voiceDevices"></div>
-            <script src="assets/voice-devices.js?v=2" defer></script>
+            <script src="assets/voice-devices.js?v=3" defer></script>
           </article>
         </section>
+        <footer class="page-footer"><span>MINEDEV <b>·</b> CONTROLE LOCAL DO SERVIDOR</span><span>BEDROCK API <b>V1</b></span></footer>
       </main>
     </div>
   </div>

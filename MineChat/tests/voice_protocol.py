@@ -96,6 +96,9 @@ def test():
                                  dict(name='Player Two',position=position(39))]
             cache.write_text(json.dumps(snapshot))
             file=storage/'voice-state.json'
+            rows=json.load(admin.open('http://'+addr+'/voice_manage.php'))['devices']
+            assert len(rows)==2 and rows[0]['present'] and rows[0]['online'] and rows[0]['started']
+            assert rows[1]['name']=='Player Two' and rows[1]['present'] and not rows[1]['online'] and rows[1]['id'] is None
             state=json.loads(file.read_text())
             state['peers']['neighbor']=dict(instance='main',name='Player Two',seen=int(time.time()))
             file.write_text(json.dumps(state))

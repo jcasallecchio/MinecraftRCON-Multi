@@ -3,12 +3,55 @@
   if(!root)return;
   const status=document.getElementById('voiceAdminStatus');
   let busy=false, monitor=null, selected=null, generation=0, timer=null;
-  const date=n=>n?new Date(n*1000).toLocaleString('pt-BR'):'—';
+  const view=document.getElementById('view-voice');
+  const headings=['Gamertag','Mundo','Status Áudio','Presença','Último Acesso','Tempo de Sessão','Vinculado','Silenciar','Escutar','Desvincular'];
+  const date=n=>{
+    if(!n)return '—';
+    const dt=new Date(n*1000);
+    return dt.toLocaleDateString('pt-BR')+' - '+dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  };
   const duration=n=>{
     if(!n)return '—';
-    const m=Math.max(0,Math.floor(Date.now()/60000-n/60));
-    return m>=60?Math.floor(m/60)+'h '+m%60+'min':m+'min';
+    const m=Math.max(0,Math.floor((Date.now()/1000-n)/60));
+    return (m>=60?Math.floor(m/60)+'h':'')+(m%60)+'min';
   };
+  const paths={
+    mute:'<path fill="currentColor" stroke="none" d="M2 8h4l6-5v6l-8 7H2zM7 17l5-5v9z"/><path d="M4 21 21 4M16 10q2 3-1 6m4-9q5 6-1 12"/>',
+    unmute:'<path fill="currentColor" stroke="none" d="M2 8h4l6-5v18l-6-5H2z"/><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/>',
+    listen:'<path d="M21 3c-5 0-6 3-6 6l-2 4h3v3c0 2 2 2 4 2v3M9 6q6 6 0 12M6 9q3 3 0 6M3 12h.1"/>',
+    stop:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
+    unlink:'<path d="M9 14 15 8m-4-1 3-3a4.25 4.25 0 0 1 6 6l-2 2M13 16l-3 3a4.25 4.25 0 0 1-6-6l3-3"/><circle cx="18.5" cy="18.5" r="5" fill="currentColor" stroke="none"/><path stroke="#0c100d" stroke-width="1.6" d="m17 17 3 3m0-3-3 3"/>',
+    yes:'<path stroke-width="3.6" d="m5 13 5 5 10-13"/>',
+    no:'<path stroke-width="3.6" d="M6 6l12 12M6 18 18 6"/>'
+  };
+  function icon(name){
+    const el=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',
+      'stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))el.setAttribute(k,v);
+    el.innerHTML=paths[name];
+    return el;
+  }
+  function indicator(label,cls){
+    const el=element('span',undefined,cls);
+    el.role='img';el.title=label;el.setAttribute('aria-label',label);
+    return el;
+  }
+  function waveform(d){
+    const active=d.online && d.speaking && !d.muted;
+    const label=d.muted?'Silenciado':!d.online?'Voz desconectada':active?'Falando':'Em silêncio';
+    const el=indicator(label,'voice-wave'+(active?' is-talking':'')+(d.muted?' is-muted':''));
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 86 24');svg.setAttribute('aria-hidden','true');
+    const heights=[1,2,3,5,8,12,9,6,3,7,12,14,8,4,2,4,8,5,7,12,16,10,6,3,3,6,9,14,18,10,6,3,2,4,7,4,2,1,4,3,2,1];
+    heights.forEach((h,i)=>{
+      const bar=document.createElementNS(svg.namespaceURI,'rect');
+      bar.setAttribute('x',i*2+1);bar.setAttribute('y',12-h/2);
+      bar.setAttribute('width',1.6);bar.setAttribute('height',h);bar.setAttribute('rx',0.8);
+      svg.append(bar);
+    });
+    el.append(svg);
+    return el;
+  }
   async function post(url,body){
     const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({...body,csrf:document.querySelector('meta[name="csrf-token"]').content})});
@@ -22,9 +65,15 @@
     if(cls)el.className=cls;
     return el;
   }
-  function button(label,action,disabled=false){
-    const b=element('button',label);
-    b.type='button';b.disabled=disabled;b.onclick=()=>Promise.resolve(action()).catch(e=>status.textContent=e.message);
+  function button(kind,label,action,disabled=false){
+    const b=element('button',undefined,'voice-action action-'+kind);
+    b.type='button';b.disabled=disabled;b.title=label;b.setAttribute('aria-label',label);
+    b.append(icon(kind));
+    b.onclick=async()=>{
+      b.disabled=true;
+      try{await action();}catch(e){status.textContent=e.message;}
+      finally{b.disabled=disabled;}
+    };
     return b;
   }
   async function stop(){
@@ -42,10 +91,12 @@
     await stop();
     const g=++generation;
     const session=await post('voice_monitor.php',{action:'start',id:device});
-    if(g!==generation)return;
+    if(g!==generation||!view.classList.contains('active')){
+      await post('voice_monitor.php',{action:'stop',monitor:session.id}).catch(()=>{});return;
+    }
     const pc=new RTCPeerConnection({iceServers:session.iceServers});
     const audio=element('audio');audio.autoplay=true;audio.controls=true;
-      root.insertAdjacentElement('afterend',audio);
+    root.insertAdjacentElement('afterend',audio);
     monitor={pc,audio,id:session.id};selected=device;
     const queued=[];
     let offered=false;
@@ -78,55 +129,72 @@
             }
           }
           timer=setTimeout(poll,1500);
-        }catch(e){await stop();status.textContent=e.message;}
+        }catch(e){if(g!==generation)return;await stop();status.textContent=e.message;}
       }
-      poll();await refresh();
+      poll();await refresh(true);
     }catch(e){await stop();throw e;}
   }
-  async function refresh(){
-    if(busy)return;
+  function render(devices){
+    const table=element('table',undefined,'voice-table');
+    table.setAttribute('aria-label','Voz dos jogadores');
+    const head=element('tr');
+    for(const t of headings){
+      const th=element('th',t);th.scope='col';head.append(th);
+    }
+    const thead=element('thead');thead.append(head);table.append(thead);
+    const body=element('tbody');
+    for(const d of devices){
+      const row=element('tr');
+      const linked=Boolean(d.id);
+      const presence=indicator(d.present?'Online':'Offline','voice-dot '+(d.present?'is-online':'is-offline'));
+      const check=indicator(linked?'Vinculado':'Sem vínculo','voice-link '+(linked?'is-online':'is-offline'));
+      check.append(icon(linked?'yes':'no'));
+      const listening=linked && selected===d.id;
+      const controls=[
+        button(d.muted?'unmute':'mute',(d.muted?'Reativar voz de ':'Silenciar ')+d.name,async()=>{
+          await post('voice_manage.php',{action:'mute',id:d.id,muted:!d.muted});await refresh(true);
+        },!linked),
+        button(listening?'stop':'listen',(listening?'Parar de escutar ':'Escutar ')+d.name,
+          ()=>listen(d.id),!listening&&(!linked||!d.online||!d.present||d.muted)),
+        button('unlink','Desvincular '+d.name,async()=>{
+          if(!confirm('Desvincular '+d.name+' de '+(d.world||d.instance)+'?'))return;
+          if(listening)await stop();
+          await post('voice_manage.php',{action:'unlink',id:d.id});await refresh(true);
+        },!linked)
+      ];
+      const cells=[d.name,d.world||d.instance,waveform(d),presence,date(d.lastAccess),
+        d.online?duration(d.started||d.lastAccess):'—',check,...controls];
+      cells.forEach((value,i)=>{
+        const cell=element('td');cell.dataset.label=headings[i];cell.append(value);
+        row.append(cell);
+      });
+      body.append(row);
+    }
+    table.append(body);
+    const focus=root.contains(document.activeElement)?document.activeElement.getAttribute('aria-label'):null;
+    root.replaceChildren(table);
+    if(focus)Array.from(root.querySelectorAll('button')).find(b=>b.getAttribute('aria-label')===focus)?.focus({preventScroll:true});
+    status.textContent=devices.length?'':'Nenhum jogador disponível.';
+  }
+  let pendingRefresh=false;
+  async function refresh(force=false){
+    if(busy){pendingRefresh ||= force;return;}
     busy=true;
     try{
       const r=await fetch('voice_manage.php',{cache:'no-store'});
       if(!r.ok)throw new Error('Falha ao consultar jogadores.');
       const {devices}=await r.json();
-      const table=element('table',undefined,'voice-table');
-      const head=element('tr');
-      for(const t of ['Gamertag','Mundo','Áudio','Presença','Último acesso','Tempo de sessão','Vinculado','Silenciar','Escutar',''])head.append(element('th',t));
-      const thead=element('thead');thead.append(head);table.append(thead);
-      const body=element('tbody');
-      for(const d of devices){
-        const row=element('tr');
-        for(const value of [d.name,d.world||d.instance,d.muted?'Mutado':d.speaking?'Falando':'Em silêncio',
-          d.present?'Online':'Offline',date(d.lastAccess),d.online?duration(d.started):'—', 'Sim'])
-          row.append(element('td',value));
-        row.children[2].className=d.speaking&&!d.muted?'voice-speaking':'voice-quiet';
-        row.children[3].className=d.present?'voice-online':'voice-offline';
-        const mute=element('td');
-        mute.append(button(d.muted?'Desmutar':'Mutar',async()=>{
-          await post('voice_manage.php',{action:'mute',id:d.id,muted:!d.muted});await refresh();
-        }));
-        const listenCell=element('td');
-        listenCell.append(button(selected===d.id?'Parar':'Escutar',()=>listen(d.id),!d.online&&selected!==d.id));
-        const unlink=element('td');
-        unlink.append(button('Desvincular',async()=>{
-          if(!confirm('Desvincular '+d.name+'?'))return;
-          if(selected===d.id)await stop();
-          await post('voice_manage.php',{action:'unlink',id:d.id});await refresh();
-        }));
-        row.append(mute,listenCell,unlink);body.append(row);
-      }
-      table.append(body);
-      const wrap=element('div',undefined,'voice-table-wrap');wrap.append(table);
-      root.replaceChildren(wrap);
-      status.textContent=devices.length?'':'Nenhum jogador vinculado.';
+      if(monitor&&!devices.some(d=>d.id===selected&&d.online&&d.present&&!d.muted))await stop();
+      render(devices);
     }catch(e){status.textContent=e.message;}
-    finally{busy=false;}
+    finally{busy=false;if(pendingRefresh){pendingRefresh=false;refresh();}}
   }
-  setInterval(()=>{
-    if(document.getElementById('view-voice')?.classList.contains('active'))refresh();
-    else if(monitor)stop();
-  },5000);
-  document.addEventListener('click',e=>{if(e.target.closest('[data-tab="voice"]'))refresh();});
+  function onTab(){
+    if(view.classList.contains('active'))refresh(true);
+    else if(monitor||selected)stop();
+  }
+  new MutationObserver(onTab).observe(view,{attributes:true,attributeFilter:['class']});
+  setInterval(()=>{if(!document.hidden&&view.classList.contains('active'))refresh();},2500);
+  onTab();
   window.addEventListener('pagehide',()=>{if(monitor)monitor.pc.close();});
 })();
