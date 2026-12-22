@@ -2,6 +2,8 @@
 
 ## 0.1.6
 
+- Aceita as métricas temporárias de rede e reprodução do MineChat 0.1.6.
+
 - Oferece STUN e TURN com UDP e TCP e credenciais temporárias para a voz. O MineChat renegocia a sessão quando os endereços mudam.
 - Registra o horário dos últimos sinais de conexão por categoria para diagnosticar falhas sem gravar áudio.
 

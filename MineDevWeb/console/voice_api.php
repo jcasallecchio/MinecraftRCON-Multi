@@ -115,6 +115,19 @@ try {
         if (!isset($state['peers'][$peer]) || (isset($voice['device']) && !isset($state['devices'][$voice['device']]))) {
             return ['error' => 'Sessão de voz expirada.', 'expired' => true];
         }
+        if ($action === 'poll') {
+            unset($state['peers'][$peer]['quality']);
+            $quality = $input['quality'] ?? null;
+            if ($position && is_array($quality)) {
+                foreach (['rttMs','bufferMs'] as $field) {
+                    $ms = $quality[$field] ?? null;
+                    if (is_int($ms) && $ms >= 0 && $ms <= 60000)
+                        $state['peers'][$peer]['quality'][$field] = $ms;
+                }
+                if (is_bool($quality['relay'] ?? null))
+                    $state['peers'][$peer]['quality']['relay'] = $quality['relay'];
+            }
+        }
         if (!$position) {
             $state['peers'][$peer]['seen'] = time();
             return ['available' => false, 'peers' => [], 'signals' => []];

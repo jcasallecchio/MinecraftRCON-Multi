@@ -11,6 +11,9 @@ import android.os.SystemClock
 
 data class Neighbor(val name:String,val distance:Double,val connected:Boolean=false):java.io.Serializable
 fun volumeAt(blocks:Double)=(1.0-blocks/40.0).coerceIn(0.0,1.0)
+const val DEFAULT_GAIN=2.5f
+fun playbackGain(blocks:Double, gain:Float, ignored:Boolean)=
+    if(ignored) 0.0 else volumeAt(blocks)*gain.coerceIn(0.5f,4f)
 
 // All peer operations run on Main. WebRTC callbacks only enqueue work.
 class Radio(ctx:Context, private val scope:CoroutineScope, private val session:JSONObject,
@@ -24,6 +27,8 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
     var muted=false
         set(value){field=value; mic.setEnabled(!value && peers.isNotEmpty())}
     val ignored=mutableSetOf<String>()
+    var playback=DEFAULT_GAIN
+        set(value){field=value;peers.values.forEach{it.gain()}}
     private var closed=false
     init {
         val list=session.getJSONArray("iceServers")
@@ -34,6 +39,7 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
         }
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
         val adm=JavaAudioDeviceModule.builder(ctx.applicationContext)
+            .setUseLowLatency(true)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             .setSamplesReadyCallback { sample ->
@@ -63,12 +69,47 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
     private inner class Link(val id:String,var person:Neighbor):Observer {
         val pc=checkNotNull(factory.createPeerConnection(RTCConfiguration(servers).apply {
             sdpSemantics=SdpSemantics.UNIFIED_PLAN
+            audioJitterBufferMaxPackets=20
+            audioJitterBufferFastAccelerate=true
         },this))
         var remote:AudioTrack?=null
         var ready=false
         var established=false
         val pending=mutableListOf<IceCandidate>()
         val created=SystemClock.elapsedRealtime()
+        var rttMs:Int?=null
+        var bufferedMs:Int?=null
+        var relay:Boolean?=null
+        var lastRead=0L
+        var lastDelay=0.0
+        var lastCount=0.0
+        fun measure(){
+            val now=SystemClock.elapsedRealtime()
+            if(!established || now-lastRead<5000)return
+            lastRead=now
+            pc.getStats(RTCStatsCollectorCallback { report ->
+                val stats=report.statsMap
+                val pairId=stats.values.firstOrNull{it.type=="transport"}?.members?.get("selectedCandidatePairId") as? String
+                val pair=pairId?.let{stats[it]?.members}
+                val rtt=(pair?.get("currentRoundTripTime") as? Number)?.toDouble()
+                val types=listOf("localCandidateId","remoteCandidateId").mapNotNull { key ->
+                    (pair?.get(key) as? String)?.let{stats[it]?.members?.get("candidateType") as? String}
+                }
+                val inbound=stats.values.firstOrNull{it.type=="inbound-rtp"}?.members
+                val delay=(inbound?.get("jitterBufferDelay") as? Number)?.toDouble()
+                val count=(inbound?.get("jitterBufferEmittedCount") as? Number)?.toDouble()
+                dispatch{
+                    relay=if(types.size==2)"relay" in types else null
+                    rttMs=rtt?.let{(1000*it).toInt()}
+                    if(delay!=null && count!=null){
+                        bufferedMs=if(count>lastCount && delay>=lastDelay)
+                            (1000*(delay-lastDelay)/(count-lastCount)).toInt() else null
+                        lastCount=count
+                        lastDelay=delay
+                    }
+                }
+            })
+        }
         init { pc.addTrack(mic,listOf("minechat")) }
         fun live()=!closed && peers[id]===this
         fun dispatch(block:suspend ()->Unit) {
@@ -78,7 +119,7 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
             }
         }
         fun drop(){ if(live()){peers.remove(id);pc.dispose();if(peers.isEmpty()) mic.setEnabled(false)} }
-        fun gain(){remote?.setVolume(if(person.name in ignored) 0.0 else volumeAt(person.distance))}
+        fun gain(){remote?.setVolume(playbackGain(person.distance,playback,person.name in ignored))}
         fun observer(created:((SessionDescription)->Unit)?=null, applied:(()->Unit)?=null)=object:SdpObserver{
             override fun onCreateSuccess(s:SessionDescription){dispatch{created?.invoke(s)}}
             override fun onSetSuccess(){dispatch{applied?.invoke()}}
@@ -131,6 +172,14 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
         override fun onRemoveStream(stream:MediaStream){}
         override fun onDataChannel(channel:DataChannel){channel.close()}
         override fun onRenegotiationNeeded(){}
+    }
+    fun quality():JSONObject? {
+        val active=peers.values.filter{it.established}
+        if(active.isEmpty())return null
+        active.forEach{it.measure()}
+        return JSONObject().put("rttMs",active.mapNotNull{it.rttMs}.maxOrNull())
+            .put("bufferMs",active.mapNotNull{it.bufferedMs}.maxOrNull())
+            .put("relay",if(active.all{it.relay!=null}) active.any{it.relay==true} else null)
     }
     fun silence(name:String){if(!ignored.add(name))ignored.remove(name); peers.values.forEach{it.gain()}}
     fun update(data:JSONObject):List<Neighbor>{

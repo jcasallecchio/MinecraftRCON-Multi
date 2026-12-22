@@ -13,7 +13,7 @@ import android.media.MediaRecorder
 
 data class VoiceState(val running:Boolean=false,val muted:Boolean=false,val title:String="Voz desligada",
                       val nearby:List<Neighbor> = emptyList(),val ignored:Set<String> = emptySet(),
-                      val profile:Profile?=null,val forcedMute:Boolean=false):java.io.Serializable
+                      val profile:Profile?=null,val forcedMute:Boolean=false,val gain:Float=DEFAULT_GAIN):java.io.Serializable
 class VoiceService:Service(){
     companion object {
         val level=MutableStateFlow(0f)
@@ -21,11 +21,13 @@ class VoiceService:Service(){
         const val START="start"
         const val STOP="stop"
         const val MUTE="mute"
+        const val GAIN="gain"
         const val SILENCE="silence"
         const val CHANNEL="voice"
     }
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main)
     private val recovery by lazy { VoiceRecovery(this) }
+    private val sound by lazy {getSharedPreferences("sound",MODE_PRIVATE)}
     private val updates by lazy { VoiceUpdates(scope) }
     private val api by lazy { Api(applicationContext) }
     private var radio:Radio?=null
@@ -94,7 +96,8 @@ class VoiceService:Service(){
                 val restored=if(intent==null) recovery.restore() else VoiceState()
                 if(restored==null){stopSelf();return START_NOT_STICKY}
                 manager.createNotificationChannel(NotificationChannel(CHANNEL,"Voz por proximidade",NotificationManager.IMPORTANCE_LOW))
-                val initial=restored.copy(running=true,title=if(intent==null)"Reconectando…" else "Conectando…")
+                val initial=restored.copy(running=true,gain=sound.getFloat(GAIN,DEFAULT_GAIN),
+                    title=if(intent==null)"Reconectando…" else "Conectando…")
                 try {
                     if(Build.VERSION.SDK_INT>=30) startForeground(42,notification(initial),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
                     else startForeground(42,notification(initial))
@@ -103,6 +106,12 @@ class VoiceService:Service(){
                 } catch(_:SecurityException){failure="Confira a permissão do microfone.";stopSelf()}
             }
             !s.running -> stopSelf()
+            intent?.action==GAIN -> {
+                val value=intent.getFloatExtra(GAIN,DEFAULT_GAIN).coerceIn(0.5f,4f)
+                sound.edit().putFloat(GAIN,value).apply()
+                radio?.playback=value
+                publish(s.copy(gain=value))
+            }
             intent?.action==MUTE -> {radio?.muted=!s.muted || s.forcedMute;publish(s.copy(muted=!s.muted))}
             intent?.action==SILENCE -> {
                 val name=intent.getStringExtra("name") ?: return START_NOT_STICKY
@@ -121,14 +130,15 @@ class VoiceService:Service(){
                     session=api.call("connect")
                     publish(state.value.copy(profile=session.profile()))
                 }
-                val response=api.call("poll",JSONObject().put("speaking",level.value>0.025f && !state.value.muted))
+                val response=api.call("poll",JSONObject().put("speaking",level.value>0.025f && !state.value.muted)
+                    .put("quality",radio?.quality()))
                 val forced=response.optBoolean("muted")
                 val hasPeers=response.getJSONArray("peers").length()>0
                 val near=if(hasPeers){
                     if(meter!=null)stopMeter()
                     val r=radio ?: Radio(applicationContext,scope,session){id,msg->
                         api.call("signal",JSONObject().put("target",id).put("signal",msg))
-                    }.also{it.ignored.addAll(state.value.ignored);radio=it}
+                    }.also{it.playback=state.value.gain;it.ignored.addAll(state.value.ignored);radio=it}
                     r.muted=state.value.muted || forced
                     r.update(response)
                 }else{
@@ -146,7 +156,8 @@ class VoiceService:Service(){
                 }
                 publish(state.value.copy(title=title,nearby=near,forcedMute=forced))
                 retries=0
-                delay(2000)
+                // Poll faster during negotiation only. RTP audio never waits for a poll.
+                delay(if(near.any{!it.connected}) 400L else 2000L)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){
                 session=null

@@ -1,5 +1,11 @@
 # MineChat para Android
 
+## Versão 0.1.6
+
+Atualize os dois aparelhos. Com a voz ativa, ajuste **Volume das vozes** de 0,5× a 4× no MineChat. O padrão é 2,5×. A preferência fica no próprio aparelho, sem alterar o volume do jogo. Se o som distorcer, reduza o ganho. Use fones se os dois aparelhos estiverem na mesma sala.
+
+O app solicita reprodução de baixa latência, reduz o limite da fila de áudio e acelera a negociação inicial. A sessão de voz informa ao MineDev o maior tempo de ida e volta da rede (`rttMs`), a maior espera média recente na fila de recepção (`bufferMs`) e se há retransmissão TURN (`relay`) quando disponíveis. Esses valores descrevem partes do atraso. O servidor mantém a última amostra na sessão temporária, sem armazenar áudio.
+
 ## Versão 0.1.5
 
 O serviço de voz roda em processo separado para que o Android possa liberar a interface durante o carregamento do mundo. Se o Android encerrar o serviço por falta de memória e tentar recriá-lo em até três minutos da última atualização, o MineChat tenta retomar a sessão e preserva os controles de silêncio. A retomada depende do Android e das permissões. **Encerrar voz** cancela a retomada. Remover o app da lista de recentes encerra o serviço. Ajuste a saída pelo volume de mídia do aparelho.

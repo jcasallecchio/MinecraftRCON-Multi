@@ -115,6 +115,10 @@ def test():
             state['peers']['neighbor']=dict(instance='main',name='Player Two',seen=int(time.time()))
             file.write_text(json.dumps(state))
             assert call('poll')['peers'][0]['distance']==39
+            call('poll',quality=dict(rttMs=8,bufferMs=21,relay=False,other='ignored'))
+            assert json.loads(file.read_text())['peers'][connected['peer']]['quality']==dict(rttMs=8,bufferMs=21,relay=False)
+            call('poll',quality=dict(rttMs=-8,bufferMs=100000,relay='false'))
+            assert 'quality' not in json.loads(file.read_text())['peers'][connected['peer']]
             assert call('signal',target='neighbor',signal={'type':'ice'})['ok']
             assert call('signal',target='neighbor',signal={'type':'ice','candidate':{'candidate':'candidate:1 typ relay'}})['ok']
             assert json.loads(file.read_text())['peers'][connected['peer']]['lastSignal']['relay']

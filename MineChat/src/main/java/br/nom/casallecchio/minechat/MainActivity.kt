@@ -238,6 +238,13 @@ class MainActivity:ComponentActivity(){
                                 error=""
                                 runCatching{control(VoiceService.START)}.onFailure{error="Abra o app e confira o acesso ao microfone."}
                             } else {
+                                var gain by remember(voice.gain){mutableFloatStateOf(voice.gain)}
+                                Body("Volume das vozes · "+String.format(Locale.getDefault(),"%.1f×",gain),14)
+                                Slider(value=gain,onValueChange={gain=it},valueRange=0.5f..4f,steps=6,
+                                    onValueChangeFinished={
+                                        startService(Intent(this@MainActivity,VoiceService::class.java)
+                                            .setAction(VoiceService.GAIN).putExtra(VoiceService.GAIN,gain))
+                                    })
                                 Primary(if(voice.forcedMute)"Silenciado pela administração" else if(voice.muted)"Reativar microfone" else "Silenciar microfone",!voice.forcedMute){control(VoiceService.MUTE)}
                                 if(packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)){
                                     TextButton({startActivity(Intent(this@MainActivity,VoiceWindow::class.java))},
