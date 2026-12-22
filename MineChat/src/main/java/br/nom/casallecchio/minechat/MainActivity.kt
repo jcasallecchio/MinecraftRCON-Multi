@@ -127,15 +127,6 @@ class MainActivity:ComponentActivity(){
                 }){Text(if(updating)"Baixando…" else "Atualizar")}})
         }
         val voice by VoiceService.state.collectAsState()
-        var openVoiceWindow by remember { mutableStateOf(false) }
-        LaunchedEffect(voice.running,openVoiceWindow){
-            if(voice.running && openVoiceWindow){
-                openVoiceWindow=false
-                if(packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)){
-                    runCatching{startActivity(Intent(this@MainActivity,VoiceWindow::class.java))}
-                }
-            }
-        }
         fun operation(block:suspend ()->Unit){
             busy=true
             error=""
@@ -241,7 +232,10 @@ class MainActivity:ComponentActivity(){
                             if(error.isNotBlank())Text(error,color=coral)
                             if(!voice.running)Primary("Ativar voz",!busy){
                                 error=""
-                                runCatching{control(VoiceService.START);openVoiceWindow=true}.onFailure{openVoiceWindow=false;error="Abra o app e confira o acesso ao microfone."}
+                                if(!android.provider.Settings.canDrawOverlays(this@MainActivity)){
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,android.net.Uri.parse("package:$packageName")))
+                        error="Permita exibir sobre outros apps e toque em Ativar voz novamente."
+                    }else runCatching{control(VoiceService.START)}.onFailure{error="Confira o acesso ao microfone."}
                             } else {
                                 Primary("Encerrar Chat",true){control(VoiceService.STOP)}
                             }

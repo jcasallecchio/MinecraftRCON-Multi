@@ -26,6 +26,7 @@ class VoiceService:Service(){
         const val CHANNEL="voice"
     }
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main)
+    private val overlay by lazy { VoiceOverlay(this) }
     private val recovery by lazy { VoiceRecovery(this) }
     private val sound by lazy {getSharedPreferences("sound",MODE_PRIVATE)}
     private val updates by lazy { VoiceUpdates(scope) }
@@ -83,6 +84,7 @@ class VoiceService:Service(){
     }
     private fun publish(s:VoiceState){
         state.value=s
+        overlay.refresh()
         recovery.save(s)
         updates.send(s)
         val key=s.title+s.muted+s.nearby.size
@@ -102,6 +104,7 @@ class VoiceService:Service(){
                     if(Build.VERSION.SDK_INT>=30) startForeground(42,notification(initial),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
                     else startForeground(42,notification(initial))
                     publish(initial)
+                    overlay.show()
                     scope.launch { runVoice() }
                 } catch(_:SecurityException){failure="Confira a permissão do microfone.";stopSelf()}
             }
@@ -170,6 +173,7 @@ class VoiceService:Service(){
         }
     }
     override fun onDestroy(){
+        overlay.hide()
         recovery.clear()
         state.value=VoiceState(title=failure ?: "Voz desligada")
         updates.send(state.value)
