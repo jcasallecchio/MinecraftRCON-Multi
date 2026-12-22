@@ -9,10 +9,28 @@ android {
         applicationId = 'br.nom.casallecchio.minechat'
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
-        versionName = '0.1.9'
+        versionCode = 11
+        versionName = '1.0.0'
     }
-    buildFeatures { compose = true }
+    signingConfigs {
+        production {
+            if (System.getenv('MINECHAT_STORE_FILE')) {
+                storeFile file(System.getenv('MINECHAT_STORE_FILE'))
+                storePassword System.getenv('MINECHAT_STORE_PASS')
+                keyAlias 'minechat'
+                keyPassword System.getenv('MINECHAT_STORE_PASS')
+            }
+        }
+    }
+    buildTypes {
+        debug { buildConfigField 'String', 'UPDATE_CHANNEL', '"minechat-release"' }
+        release {
+            signingConfig signingConfigs.production
+            buildConfigField 'String', 'UPDATE_CHANNEL', '"minechat-production"'
+            minifyEnabled false
+        }
+    }
+    buildFeatures { compose = true; buildConfig = true }
     testOptions {
         unitTests.includeAndroidResources = true
         unitTests.all {

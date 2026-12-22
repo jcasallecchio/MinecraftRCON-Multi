@@ -1,4 +1,12 @@
 # MineChat para Android
+## Distribuição de produção
+
+A variante release usa o canal `minechat-production` e uma chave de assinatura exclusiva. O canal debug permanece em `minechat-release`. O aplicativo verifica SHA-256, nome do pacote, versão e certificado antes de abrir o instalador Android.
+
+Para compilar, configure `MINECHAT_STORE_FILE` com o caminho do PKCS12 e `MINECHAT_STORE_PASS` com a senha em uma sessão local segura. Execute `gradlew assembleRelease`. Publique o APK assinado com `publish.ps1` no diretório HTTPS `minechat-production`. Incremente versionCode e versionName em build.gradle e publish.ps1 a cada versão.
+
+Guarde uma cópia segura e independente da chave e da senha. O arquivo DPAPI local depende do usuário e do Windows. Nunca inclua a chave ou a senha no Git. A troca de assinatura exige desinstalar a versão debug antes de instalar a de produção. O vínculo local será removido e precisará ser feito novamente com /voz. Atualizações futuras de produção devem usar a mesma chave.
+
 
 ## Versão 0.1.7
 

@@ -14,7 +14,7 @@ import javax.net.ssl.HttpsURLConnection
 
 data class Release(val code:Int,val name:String,val sha256:String)
 object Updater {
-    private const val base="https://app.jose.casallecchio.nom.br/minedev/minechat-release/"
+    private val base="https://app.jose.casallecchio.nom.br/minedev/${BuildConfig.UPDATE_CHANNEL}/"
     private fun connection(path:String):HttpsURLConnection =
         (URL(base+path).openConnection() as HttpsURLConnection).apply {
             instanceFollowRedirects=false
@@ -37,7 +37,7 @@ object Updater {
     @Suppress("DEPRECATION")
     suspend fun download(context:Context, release:Release):File=withContext(Dispatchers.IO){
         val dir=File(context.cacheDir,"updates").apply{mkdirs()}
-        val temp=File(dir,"download.tmp")
+        val temp=File(dir,"download.apk")
         val apk=File(dir,"minechat.apk")
         val c=connection("minechat-${release.code}-${release.sha256}.apk")
         try {
