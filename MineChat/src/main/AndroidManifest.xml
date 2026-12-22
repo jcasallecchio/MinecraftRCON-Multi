@@ -20,6 +20,11 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service android:name=".VoiceService" android:foregroundServiceType="microphone" android:exported="false" android:stopWithTask="true"/>
+        <activity android:name=".VoiceWindow" android:process=":voice" android:exported="false"
+            android:supportsPictureInPicture="true" android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:taskAffinity="br.nom.casallecchio.minechat.window" android:excludeFromRecents="true"
+            android:launchMode="singleTask"/>
+        <service android:name=".VoiceService" android:process=":voice" android:foregroundServiceType="microphone" android:exported="false" android:stopWithTask="true"/>
     </application>
 </manifest>

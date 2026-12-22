@@ -38,7 +38,7 @@ function voice_connect(array $identity): never
         $state['peers'][$peer] = $identity + ['seen' => time(), 'started' => time()];
     });
     session_regenerate_id(true);
-    $_SESSION['voice'] = $identity + ['peer' => $peer];
+    $_SESSION['voice'] = $identity + ['peer' => $peer, 'iceVersion' => voice_ice_version()];
     session_write_close();
     json_response(voice_profile($identity) + ['ok' => true, 'peer' => $peer, 'iceServers' => voice_ice_servers($peer)]);
 }

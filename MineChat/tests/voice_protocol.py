@@ -1,4 +1,6 @@
 """Offline integration check. No production token, player, or web server required."""
+import base64
+import hmac
 import http.cookiejar
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -30,6 +32,8 @@ def test():
         for name in ['bootstrap','map_players','player_positions','voice_api','voice_device','voice_lib','voice_manage','voice_monitor']:
             shutil.copy(Path(__file__).resolve().parents[2]/'MineDevWeb'/'console'/(name+'.php'),root)
         (root/'.env').write_text('APP_SECRET='+'a'*64+'\nAPP_USERNAME=test\nAPP_PASSWORD_HASH=test\nBEDROCK_API_TOKEN=local\nBEDROCK_API_URL=http://127.0.0.1:'+str(stub.server_port))
+        with (root/'.env').open('a') as f:
+            f.write('\nVOICE_STUN_URL=stun:voice.example:3478\nVOICE_TURN_URL=turn:voice.example:3478\nVOICE_TURN_SECRET=test-only\n')
         threading.Thread(target=stub.serve_forever,daemon=True).start()
         with socket.socket() as s:
             s.bind(('127.0.0.1',0))
@@ -71,6 +75,14 @@ def test():
             assert call('device-status')==p
             connected=call('connect')
             assert connected['linked']==p['linked'] and connected['peer']
+            stun,udp,tcp=connected['iceServers']
+            assert stun=={'urls':'stun:voice.example:3478'}
+            assert 'test-only' not in json.dumps(connected)
+            for proto,item in [('udp',udp),('tcp',tcp)]:
+                assert item['urls']=='turn:voice.example:3478?transport='+proto
+                expiry,peer=item['username'].split(':')
+                assert peer==connected['peer'] and 3590<=int(expiry)-time.time()<=3601
+                assert base64.b64decode(item['credential'])==hmac.digest(b'test-only',item['username'].encode(),'sha1')
             (root/'fixture_login.php').write_text(
                 "<?php require __DIR__.'/bootstrap.php'; $_SESSION['authenticated']=true; "
                 "$_SESSION['username']='fixture'; echo json_encode(['csrf'=>$_SESSION['csrf']]);")
@@ -104,11 +116,16 @@ def test():
             file.write_text(json.dumps(state))
             assert call('poll')['peers'][0]['distance']==39
             assert call('signal',target='neighbor',signal={'type':'ice'})['ok']
+            assert call('signal',target='neighbor',signal={'type':'ice','candidate':{'candidate':'candidate:1 typ relay'}})['ok']
+            assert json.loads(file.read_text())['peers'][connected['peer']]['lastSignal']['relay']
             for pos in [position(41),position(1,1)]:
                 snapshot['players'][1]['position']=pos
                 cache.write_text(json.dumps(snapshot))
                 assert call('poll')['peers']==[]
                 call('signal',400,target='neighbor',signal={'type':'ice'})
+            with (root/'.env').open('a') as f:
+                f.write('VOICE_TURN_URL=turn:voice.example:3479?transport=tcp\n')
+            assert call('poll',409)['expired']
             assert call('forget')['ok']
             assert connected['peer'] not in json.loads(file.read_text())['peers']
             assert call('device-status')['name'] is None

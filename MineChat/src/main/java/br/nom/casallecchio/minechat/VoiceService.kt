@@ -3,7 +3,7 @@ package br.nom.casallecchio.minechat
 import android.app.*
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.os.Build
+import android.os.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
@@ -13,7 +13,7 @@ import android.media.MediaRecorder
 
 data class VoiceState(val running:Boolean=false,val muted:Boolean=false,val title:String="Voz desligada",
                       val nearby:List<Neighbor> = emptyList(),val ignored:Set<String> = emptySet(),
-                      val profile:Profile?=null,val forcedMute:Boolean=false)
+                      val profile:Profile?=null,val forcedMute:Boolean=false):java.io.Serializable
 class VoiceService:Service(){
     companion object {
         val level=MutableStateFlow(0f)
@@ -25,6 +25,8 @@ class VoiceService:Service(){
         const val CHANNEL="voice"
     }
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main)
+    private val recovery by lazy { VoiceRecovery(this) }
+    private val updates by lazy { VoiceUpdates(scope) }
     private val api by lazy { Api(applicationContext) }
     private var radio:Radio?=null
     private var meter:AudioRecord?=null
@@ -64,7 +66,8 @@ class VoiceService:Service(){
     private var failure:String?=null
     private var lastNotice=""
     private val manager get()=getSystemService(NotificationManager::class.java)
-    override fun onBind(intent:Intent?)=null
+    override fun onBind(intent:Intent?)=updates.binder
+    override fun onUnbind(intent:Intent?):Boolean {updates.detach();return false}
     private fun notification(s:VoiceState):Notification {
         val flags=PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         fun action(name:String)=PendingIntent.getService(this,0,Intent(this,VoiceService::class.java).setAction(name),flags)
@@ -78,20 +81,24 @@ class VoiceService:Service(){
     }
     private fun publish(s:VoiceState){
         state.value=s
+        recovery.save(s)
+        updates.send(s)
         val key=s.title+s.muted+s.nearby.size
         if(lastNotice!=key){lastNotice=key; manager.notify(42,notification(s))}
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
         val s=state.value
         when {
-            intent?.action==STOP -> stopSelf()
-            intent?.action==START && !s.running -> {
+            intent?.action==STOP -> { recovery.clear();stopSelf();return START_NOT_STICKY }
+            (intent?.action==START || intent==null) && !s.running -> {
+                val restored=if(intent==null) recovery.restore() else VoiceState()
+                if(restored==null){stopSelf();return START_NOT_STICKY}
                 manager.createNotificationChannel(NotificationChannel(CHANNEL,"Voz por proximidade",NotificationManager.IMPORTANCE_LOW))
-                val initial=VoiceState(running=true,title="Conectando…")
+                val initial=restored.copy(running=true,title=if(intent==null)"Reconectando…" else "Conectando…")
                 try {
                     if(Build.VERSION.SDK_INT>=30) startForeground(42,notification(initial),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
                     else startForeground(42,notification(initial))
-                    state.value=initial
+                    publish(initial)
                     scope.launch { runVoice() }
                 } catch(_:SecurityException){failure="Confira a permissão do microfone.";stopSelf()}
             }
@@ -103,26 +110,34 @@ class VoiceService:Service(){
                 publish(s.copy(ignored=radio?.ignored?.toSet().orEmpty()))
             }
         }
-        return START_NOT_STICKY
+        return if(state.value.running) START_STICKY else START_NOT_STICKY
     }
     private suspend fun runVoice(){
         var retries=0
+        var session:JSONObject?=null
         while(scope.isActive){
             try{
-                if(radio==null){
-                    val session=api.call("connect")
+                if(session==null){
+                    session=api.call("connect")
                     publish(state.value.copy(profile=session.profile()))
-                    radio=Radio(applicationContext,scope,session){id,msg->
-                        api.call("signal",JSONObject().put("target",id).put("signal",msg))
-                    }.also{it.muted=state.value.muted;it.ignored.addAll(state.value.ignored)}
                 }
-                val r=radio!!
                 val response=api.call("poll",JSONObject().put("speaking",level.value>0.025f && !state.value.muted))
                 val forced=response.optBoolean("muted")
                 val hasPeers=response.getJSONArray("peers").length()>0
-                if(hasPeers || state.value.muted || forced)stopMeter() else startMeter()
-                r.muted=state.value.muted || forced
-                val near=r.update(response)
+                val near=if(hasPeers){
+                    if(meter!=null)stopMeter()
+                    val r=radio ?: Radio(applicationContext,scope,session){id,msg->
+                        api.call("signal",JSONObject().put("target",id).put("signal",msg))
+                    }.also{it.ignored.addAll(state.value.ignored);radio=it}
+                    r.muted=state.value.muted || forced
+                    r.update(response)
+                }else{
+                    if(radio!=null){radio?.close();radio=null;level.value=0f}
+                    if(!updates.visible || state.value.muted || forced){
+                        if(meter!=null)stopMeter()
+                    }else startMeter()
+                    emptyList()
+                }
                 val title=when{
                     !response.getBoolean("available")->"Aguardando você no mundo"
                     near.isEmpty()->"Ninguém por perto"
@@ -134,6 +149,7 @@ class VoiceService:Service(){
                 delay(2000)
             }catch(e:CancellationException){throw e}
             catch(e:Exception){
+                session=null
                 radio?.close();radio=null
                 if(e is ApiError && e.status==403){failure="Vínculo expirado. Use /voz novamente.";stopSelf();return}
                 if(++retries>=8){failure="Não foi possível conectar. Confira sua rede.";stopSelf();return}
@@ -143,12 +159,15 @@ class VoiceService:Service(){
         }
     }
     override fun onDestroy(){
+        recovery.clear()
+        state.value=VoiceState(title=failure ?: "Voz desligada")
+        updates.send(state.value)
+        updates.detach()
         stopMeter()
         level.value=0f
         scope.cancel()
         radio?.close()
         radio=null
-        state.value=VoiceState(title=failure ?: "Voz desligada")
         stopForeground(STOP_FOREGROUND_REMOVE)
         CoroutineScope(Dispatchers.IO).launch {runCatching{api.call("leave")}}
         super.onDestroy()

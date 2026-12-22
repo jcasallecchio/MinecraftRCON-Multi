@@ -1,6 +1,7 @@
 package br.nom.casallecchio.minechat
 
 import android.content.Context
+import android.media.AudioAttributes
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import org.webrtc.*
@@ -8,7 +9,7 @@ import org.webrtc.PeerConnection.*
 import org.webrtc.audio.JavaAudioDeviceModule
 import android.os.SystemClock
 
-data class Neighbor(val name:String,val distance:Double,val connected:Boolean=false)
+data class Neighbor(val name:String,val distance:Double,val connected:Boolean=false):java.io.Serializable
 fun volumeAt(blocks:Double)=(1.0-blocks/40.0).coerceIn(0.0,1.0)
 
 // All peer operations run on Main. WebRTC callbacks only enqueue work.
@@ -32,7 +33,10 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
                 .setPassword(s.optString("credential")).createIceServer())
         }
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(ctx.applicationContext).createInitializationOptions())
-        val adm=JavaAudioDeviceModule.builder(ctx.applicationContext).setSamplesReadyCallback { sample ->
+        val adm=JavaAudioDeviceModule.builder(ctx.applicationContext)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setSamplesReadyCallback { sample ->
             val bytes=sample.data
             var energy=0.0
             var count=0

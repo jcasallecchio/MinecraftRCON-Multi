@@ -15,6 +15,8 @@ A voz usa WebRTC entre navegadores. O servidor de sinalização aceita pares da 
 
 ## Rede e limitações
 
+Consulte o [guia do MineChat TURN](../../MineChatTurn/README.md) para instalar o retransmissor opcional no Home Assistant. O MineDev Web 0.1.6 oferece UDP e TCP quando recebe uma URL `turn:` sem parâmetros. Se alterar a configuração, o MineChat renegocia a conexão e o navegador pode precisar reconectar.
+
 - Fora de localhost, o navegador exige HTTPS válido para o microfone. Use o domínio HTTPS existente do MineDev.
 - Para conexões entre redes diferentes, configure um servidor STUN/TURN no `.env` do MineDev. `VOICE_STUN_URL` é opcional. Para coturn com autenticação REST, configure `VOICE_TURN_URL` e `VOICE_TURN_SECRET` com o segredo do servidor. As credenciais temporárias são emitidas apenas para sessões convidadas.
 - Sem TURN, algumas redes móveis ou NATs restritivos podem impedir a conexão. O TURN precisa estar acessível nas portas configuradas no seu servidor.

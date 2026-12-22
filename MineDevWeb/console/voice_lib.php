@@ -46,6 +46,12 @@ function voice_distance(?array $a, ?array $b): ?float
     return sqrt(($a['x'] - $b['x']) ** 2 + ($a['y'] - $b['y']) ** 2 + ($a['z'] - $b['z']) ** 2);
 }
 
+function voice_ice_version(): string
+{
+    return hash('sha256', json_encode([getenv('VOICE_STUN_URL'),getenv('VOICE_TURN_URL'),
+        (bool)getenv('VOICE_TURN_SECRET')],JSON_THROW_ON_ERROR));
+}
+
 function voice_ice_servers(string $peer): array
 {
     $servers = [];
@@ -55,8 +61,14 @@ function voice_ice_servers(string $peer): array
     $secret = getenv('VOICE_TURN_SECRET') ?: '';
     if ($secret !== '' && (str_starts_with($turn, 'turn:') || str_starts_with($turn, 'turns:'))) {
         $username = (time() + 3600) . ':' . $peer;
-        $servers[] = ['urls' => $turn, 'username' => $username,
-            'credential' => base64_encode(hash_hmac('sha1', $username, $secret, true))];
+        $urls = [$turn];
+        if (str_starts_with($turn, 'turn:') && !str_contains($turn, '?')) {
+            $urls = [$turn.'?transport=udp', $turn.'?transport=tcp'];
+        }
+        foreach ($urls as $url) {
+            $servers[] = ['urls' => $url, 'username' => $username,
+                'credential' => base64_encode(hash_hmac('sha1', $username, $secret, true))];
+        }
     }
     return $servers;
 }

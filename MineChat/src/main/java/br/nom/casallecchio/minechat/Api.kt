@@ -16,11 +16,13 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.net.ssl.HttpsURLConnection
 
-data class Profile(val name:String,val world:String,val linked:Long,val expires:Long)
+data class Profile(val name:String,val world:String,val linked:Long,val expires:Long):java.io.Serializable
 class ApiError(val status:Int, override val message:String):Exception(message)
 fun JSONObject.profile()=Profile(getString("name"),getString("world"),optLong("linked"),getLong("expires"))
 
 private class DeviceStore(context: Context) {
+    // The UI is the only writer. Avoid stale SharedPreferences in a cached voice process.
+    private val file=android.util.AtomicFile(java.io.File(context.noBackupFilesDir,"voice-device"))
     private val prefs=context.getSharedPreferences("device",Context.MODE_PRIVATE)
     private val alias="MineChatDevice"
     private fun key():SecretKey {
@@ -32,18 +34,24 @@ private class DeviceStore(context: Context) {
         }
     }
     fun read():String? {
-        val data=prefs.getString("id",null) ?: return null
+        val data=try { String(file.readFully(),Charsets.US_ASCII) }
+            catch(_:java.io.FileNotFoundException){prefs.getString("id",null) ?: return null}
+        if(data.isEmpty())return null
         val b=Base64.decode(data,Base64.NO_WRAP)
         val c=Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,b.copyOfRange(0,12)))
         return String(c.doFinal(b,12,b.size-12),Charsets.UTF_8)
     }
     fun save(token:String?) {
-        if(token==null){ check(prefs.edit().clear().commit()); return }
-        val c=Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.ENCRYPT_MODE,key())
-        val encoded=Base64.encodeToString(c.iv+c.doFinal(token.toByteArray()),Base64.NO_WRAP)
-        check(prefs.edit().putString("id",encoded).commit())
+        val encoded=if(token==null) byteArrayOf() else {
+            val c=Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.ENCRYPT_MODE,key())
+            Base64.encode(c.iv+c.doFinal(token.toByteArray()),Base64.NO_WRAP)
+        }
+        val stream=file.startWrite()
+        try { stream.write(encoded);file.finishWrite(stream) }
+        catch(e:Exception){file.failWrite(stream);throw e}
+        check(prefs.edit().clear().commit())
     }
 }
 

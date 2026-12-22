@@ -106,6 +106,9 @@ try {
         json_response(['ok' => true]);
     }
     if (!in_array($action, ['poll', 'signal'], true)) json_response(['error' => 'Ação inválida'], 400);
+    if (($voice['iceVersion'] ?? '') !== voice_ice_version()) {
+        json_response(['error'=>'Configuração de voz atualizada. Reconecte a voz.', 'expired'=>true], 409);
+    }
     $snapshot = player_positions_snapshot($instance);
     $position = voice_position($snapshot, $voice['name']);
     $result = voice_state(static function (array &$state) use ($voice, $peer, $instance, $snapshot, $position, $action, $input): array {
@@ -143,6 +146,13 @@ try {
             $kind = $signal['type'] ?? '';
             if (!in_array($kind, ['offer', 'answer', 'ice'], true) || strlen(json_encode($signal, JSON_THROW_ON_ERROR)) > 16000)
                 return ['error' => 'Sinal inválido'];
+            // Keep only timestamps by category for live diagnostics, no SDP or addresses.
+            $category=$kind;
+            if ($kind==='ice' && is_string($signal['candidate']['candidate'] ?? null) &&
+                preg_match('/\btyp (host|srflx|relay|prflx)\b/', $signal['candidate']['candidate'], $matches)) {
+                $category=$matches[1];
+            }
+            $state['peers'][$peer]['lastSignal'][$category]=time();
             $state['signals'][] = ['from' => $peer, 'to' => $target, 'instance' => $instance, 'signal' => $signal, 'time' => time()];
             return ['ok' => true];
         }

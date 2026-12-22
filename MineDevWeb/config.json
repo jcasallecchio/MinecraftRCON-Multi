@@ -1,6 +1,6 @@
 {
   "name": "MineDev Web",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "slug": "minedev_web",
   "description": "Hospedagem PHP/Apache do MineDev Console para MinecraftRCON Multi",
   "startup": "services",

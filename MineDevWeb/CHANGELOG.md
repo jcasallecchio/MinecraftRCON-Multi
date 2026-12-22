@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.1.6
+
+- Oferece STUN e TURN com UDP e TCP e credenciais temporárias para a voz. O MineChat renegocia a sessão quando os endereços mudam.
+- Registra o horário dos últimos sinais de conexão por categoria para diagnosticar falhas sem gravar áudio.
+
 ## 0.1.5
 
 - Integra o [MineChat para Android](../MineChat/README.md) à API de voz. O jogador pode vincular o aparelho antes de ativar o microfone.

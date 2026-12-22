@@ -1,5 +1,13 @@
 # MineChat para Android
 
+## Versão 0.1.5
+
+O serviço de voz roda em processo separado para que o Android possa liberar a interface durante o carregamento do mundo. Se o Android encerrar o serviço por falta de memória e tentar recriá-lo em até três minutos da última atualização, o MineChat tenta retomar a sessão e preserva os controles de silêncio. A retomada depende do Android e das permissões. **Encerrar voz** cancela a retomada. Remover o app da lista de recentes encerra o serviço. Ajuste a saída pelo volume de mídia do aparelho.
+
+Para redes diferentes, configure o [MineChat TURN](../MineChatTurn/README.md) no servidor. O vínculo com a Gamertag e a sessão de voz são independentes. O indicador de vínculo permanece mesmo se o Android interromper a voz.
+
+Em aparelhos com pouca memória, toque em **Ativar voz** e depois **Janela flutuante** antes de entrar no Minecraft. Esse controle opcional usa imagem em imagem e mostra o estado da voz por cima do jogo. Se o aparelho oferecer a opção, toque na janela para silenciar ou reativar o microfone. Sem jogadores próximos o app libera o WebRTC e mantém o medidor local apenas na tela principal aberta. Se o Android continuar encerrando a voz, reduza os gráficos do jogo ou use um segundo aparelho para o MineChat, com a mesma Gamertag e o mundo correspondente.
+
 ## Atualização pelo servidor
 
 Desde a versão 0.1.2, o app consulta `/minedev/minechat-release/version.json` ao abrir. Quando há uma versão superior, oferece a atualização e verifica SHA-256, nome do pacote e assinatura antes de abrir o instalador Android. A permissão para instalar apps desta origem é concedida nas configurações do dispositivo. A versão 0.1.1 precisa ser atualizada uma vez manualmente.

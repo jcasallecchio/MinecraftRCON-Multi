@@ -1,0 +1,23 @@
+{
+  "name": "MineChat TURN",
+  "version": "0.1.0",
+  "slug": "minechat_turn",
+  "description": "STUN e TURN para voz do MineChat com autenticação temporária",
+  "startup": "services",
+  "boot": "auto",
+  "init": false,
+  "arch": [
+    "amd64",
+    "aarch64"
+  ],
+  "host_network": true,
+  "map": [
+    "addon_config:rw"
+  ],
+  "options": {
+    "upnp": false
+  },
+  "schema": {
+    "upnp": "bool"
+  }
+}

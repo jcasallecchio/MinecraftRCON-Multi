@@ -44,6 +44,9 @@ private val palette=darkColorScheme(primary=green,background=bg,surface=bg,onSur
 private fun stamp(epoch:Long)=if(epoch<=0)"—" else SimpleDateFormat("dd/MM/yy - HH:mm:ss",Locale.getDefault()).format(Date(epoch*1000))
 
 class MainActivity:ComponentActivity(){
+    private val voiceUi=VoiceUi()
+    override fun onStart(){super.onStart();voiceUi.attach(this)}
+    override fun onStop(){voiceUi.detach(this);super.onStop()}
     private var mic by mutableStateOf(false)
     private var notify by mutableStateOf(false)
     private var power by mutableStateOf(false)
@@ -236,6 +239,10 @@ class MainActivity:ComponentActivity(){
                                 runCatching{control(VoiceService.START)}.onFailure{error="Abra o app e confira o acesso ao microfone."}
                             } else {
                                 Primary(if(voice.forcedMute)"Silenciado pela administração" else if(voice.muted)"Reativar microfone" else "Silenciar microfone",!voice.forcedMute){control(VoiceService.MUTE)}
+                                if(packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)){
+                                    TextButton({startActivity(Intent(this@MainActivity,VoiceWindow::class.java))},
+                                        Modifier.align(Alignment.CenterHorizontally)){Text("Janela flutuante")}
+                                }
                                 TextButton({control(VoiceService.STOP)},Modifier.align(Alignment.CenterHorizontally)){Text("Encerrar voz")}
                             }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
