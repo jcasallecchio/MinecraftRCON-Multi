@@ -11,6 +11,8 @@ No Android, use o [MineChat](../../MineChat/README.md) para manter a conversa en
 
 O código expira em cinco minutos e só pode ser usado uma vez. O servidor precisa de `online-mode=true`. O código é vinculado à GameTag identificada pelo Bedrock. A autorização é armazenada em cookie seguro neste navegador. Se apagar cookies ou trocar de navegador, envie `/voz` novamente.
 
+Ao trocar de instância, o MineDev procura a GameTag vinculada nas posições online das instâncias configuradas. Quando encontra uma única correspondência, atualiza o mundo da sessão e renegocia a voz automaticamente. A detecção acompanha a atualização das posições e pode levar alguns segundos. Se houver mais de uma correspondência ou as posições estiverem indisponíveis, o vínculo permanece no mundo anterior até a identificação ser possível.
+
 A voz usa WebRTC entre navegadores. O servidor de sinalização aceita pares da mesma instância e dimensão, a até 40 blocos. O volume diminui com a distância. Posições vêm do `querytarget` do Bedrock e são amostradas periodicamente. Se estiverem indisponíveis, a conexão de voz é suspensa. O áudio não é gravado pelo MineDev.
 
 ## Rede e limitações

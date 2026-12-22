@@ -18,6 +18,17 @@ class Bedrock(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_GET(self):
+        data = {'/api/v1/info': {'instance_id':self.server.instance_id},
+                '/api/v1/telemetry': {'server':{'status':'running'},
+                    'players':{'names':[],'online_count':0,'stale':False}}}.get(self.path)
+        if data is None:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(data).encode())
+
     def do_POST(self):
         data = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
         assert self.path == '/api/v1/voice/redeem'
@@ -27,14 +38,20 @@ class Bedrock(BaseHTTPRequestHandler):
         self.wfile.write(b'{"name":"Test Player"}' if valid else b'{}')
 
 def test():
-    with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0), Bedrock) as stub:
+    with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0), Bedrock) as stub, ThreadingHTTPServer(('127.0.0.1',0), Bedrock) as second:
+        stub.instance_id='main'
+        second.instance_id='second'
         root = Path(tmp)
         for name in ['bootstrap','map_players','player_positions','voice_api','voice_device','voice_lib','voice_manage','voice_monitor']:
             shutil.copy(Path(__file__).resolve().parents[2]/'MineDevWeb'/'console'/(name+'.php'),root)
         (root/'.env').write_text('APP_SECRET='+'a'*64+'\nAPP_USERNAME=test\nAPP_PASSWORD_HASH=test\nBEDROCK_API_TOKEN=local\nBEDROCK_API_URL=http://127.0.0.1:'+str(stub.server_port))
         with (root/'.env').open('a') as f:
             f.write('\nVOICE_STUN_URL=stun:voice.example:3478\nVOICE_TURN_URL=turn:voice.example:3478\nVOICE_TURN_SECRET=test-only\n')
+            instances=[dict(id=s.instance_id,name=s.instance_id,url='http://127.0.0.1:'+str(s.server_port),token='local')
+                       for s in (stub,second)]
+            f.write("BEDROCK_INSTANCES='"+json.dumps(instances)+"'\n")
         threading.Thread(target=stub.serve_forever,daemon=True).start()
+        threading.Thread(target=second.serve_forever,daemon=True).start()
         with socket.socket() as s:
             s.bind(('127.0.0.1',0))
             addr = '127.0.0.1:'+str(s.getsockname()[1])
@@ -136,11 +153,28 @@ def test():
             call('connect',403)
             assert call('redeem',code='0123456789')['peer']
             assert call('leave')['ok']
+            # Move the linked player between worlds without issuing a new code.
+            snapshot['players']=[]
+            snapshot['sampled_epoch']=int(time.time())
+            cache.write_text(json.dumps(snapshot))
+            other=dict(snapshot,instance_id='second',
+                       players=[dict(name='Test Player',position=position(10))])
+            (storage/'map-players-second.json').write_text(json.dumps(other))
+            first=call('connect')
+            assert first['world']=='second'
+            other['players']=[]
+            (storage/'map-players-second.json').write_text(json.dumps(other))
+            snapshot['players']=[dict(name='Test Player',position=position(20))]
+            cache.write_text(json.dumps(snapshot))
+            assert call('poll',409)['expired']
+            assert call('connect')['world']=='main'
+            assert call('device-status')['name']=='Test Player'
             print('PASS bind, validation, CSRF, persistence, connect, forget, web compatibility')
         finally:
             server.terminate()
             server.wait()
             stub.shutdown()
+            second.shutdown()
 
 if __name__=='__main__':
     test()

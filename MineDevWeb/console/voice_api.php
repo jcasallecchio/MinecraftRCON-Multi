@@ -44,6 +44,7 @@ try {
         if ($action === 'device-status') json_response($identity ? voice_profile($identity) : ['name' => null]);
         if (!$identity || !bedrock_instance_config($identity['instance']))
             json_response(['error' => 'Dispositivo não reconhecido. Use /voz no jogo.'], 403);
+        $identity = voice_refresh_identity($identity);
         voice_device_cookie((string)$_COOKIE[VOICE_DEVICE_COOKIE], time() + VOICE_DEVICE_LIFETIME);
         voice_connect($identity);
     }
@@ -109,8 +110,29 @@ try {
     if (($voice['iceVersion'] ?? '') !== voice_ice_version()) {
         json_response(['error'=>'Configuração de voz atualizada. Reconecte a voz.', 'expired'=>true], 409);
     }
-    $snapshot = player_positions_snapshot($instance);
+    try {
+        $snapshot = player_positions_snapshot($instance);
+    } catch (Throwable $error) {
+        $snapshot = [];
+    }
     $position = voice_position($snapshot, $voice['name']);
+    $discover = $action === 'poll' && $position === null && isset($voice['device']) &&
+        voice_state(static function (array &$state) use ($peer): bool {
+            if (!isset($state['peers'][$peer]) ||
+                time() - (int)($state['peers'][$peer]['discoveryAt'] ?? 0) < 10) return false;
+            $state['peers'][$peer]['discoveryAt'] = time();
+            return true;
+        });
+    if ($discover) {
+        $updated = voice_refresh_identity($voice);
+        if ($updated['instance'] !== $instance) {
+            voice_state(static function (array &$state) use ($peer): void {
+                unset($state['peers'][$peer]);
+            });
+            // Existing clients reconnect automatically and negotiate fresh peers.
+            json_response(['error' => 'Mundo de voz atualizado.', 'expired' => true], 409);
+        }
+    }
     $result = voice_state(static function (array &$state) use ($voice, $peer, $instance, $snapshot, $position, $action, $input): array {
         if (!isset($state['peers'][$peer]) || (isset($voice['device']) && !isset($state['devices'][$voice['device']]))) {
             return ['error' => 'Sessão de voz expirada.', 'expired' => true];
