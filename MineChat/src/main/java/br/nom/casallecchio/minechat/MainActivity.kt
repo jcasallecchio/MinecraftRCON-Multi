@@ -127,6 +127,15 @@ class MainActivity:ComponentActivity(){
                 }){Text(if(updating)"Baixando…" else "Atualizar")}})
         }
         val voice by VoiceService.state.collectAsState()
+        var openVoiceWindow by remember { mutableStateOf(false) }
+        LaunchedEffect(voice.running,openVoiceWindow){
+            if(voice.running && openVoiceWindow){
+                openVoiceWindow=false
+                if(packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)){
+                    runCatching{startActivity(Intent(this@MainActivity,VoiceWindow::class.java))}
+                }
+            }
+        }
         fun operation(block:suspend ()->Unit){
             busy=true
             error=""
@@ -201,7 +210,7 @@ class MainActivity:ComponentActivity(){
                             Body(p.world)
                             Spacer(Modifier.height(17.dp))
                             DateLine("Vinculado em",stamp(p.linked))
-                            DateLine("Válido até",stamp(p.expires))
+                            DateLine("Válido até",if(p.expires<=0)"—" else SimpleDateFormat("dd/MM/yy",Locale.getDefault()).format(Date(p.expires*1000)))
                             val level by VoiceService.level.collectAsState()
                             Row(Modifier.fillMaxWidth().padding(top=14.dp).height(42.dp),
                                 verticalAlignment=Alignment.CenterVertically) {
@@ -212,45 +221,29 @@ class MainActivity:ComponentActivity(){
                                         .height((3+36*amplitude*wave).dp).background(if(amplitude>0)green else border))
                                 }
                             }
-                            Column(Modifier.padding(top=18.dp).fillMaxWidth().background(panel,shape).border(1.dp,border,shape).padding(15.dp)){
-                                Row(verticalAlignment=Alignment.CenterVertically){
-                                    listOf(6,12,19,12,6).forEach{Box(Modifier.padding(end=2.dp).size(3.dp,it.dp).background(green))}
-                                    Text(if(voice.muted)"Microfone silenciado" else voice.title,color=green,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=6.dp))
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                Body(when{
-                                    !voice.running->"Ative a voz antes de abrir o Minecraft. O áudio só será enviado quando houver alguém por perto."
-                                    voice.muted->"Seu microfone está desligado. Você ainda pode ouvir os outros jogadores."
-                                    voice.nearby.isEmpty()->"Volte ao Minecraft. O áudio aguarda um jogador a até 40 blocos, na mesma dimensão."
-                                    else->"Toque em um jogador para silenciar ou reativar o áudio dele."
-                                },14)
-                                voice.nearby.forEach{n->
-                                    TextButton({control(VoiceService.SILENCE,n.name)}){Text(n.name+" · "+n.distance.toInt()+" blocos"+when{
-                                        n.name in voice.ignored->" · silenciado"
-                                        !n.connected->" · conectando"
-                                        else->""
-                                    })}
-                                }
+                            voice.nearby.forEach{n->
+                                TextButton({control(VoiceService.SILENCE,n.name)}){Text(n.name+" · "+n.distance.toInt()+" blocos"+when{
+                                    n.name in voice.ignored->" · silenciado"
+                                    !n.connected->" · conectando"
+                                    else->""
+                                })}
                             }
-                            Spacer(Modifier.weight(1f))
-                            if(error.isNotBlank())Text(error,color=coral)
-                            if(!voice.running)Primary("Ativar voz",!busy){
-                                error=""
-                                runCatching{control(VoiceService.START)}.onFailure{error="Abra o app e confira o acesso ao microfone."}
-                            } else {
+                            if(voice.running){
                                 var gain by remember(voice.gain){mutableFloatStateOf(voice.gain)}
-                                Body("Volume das vozes · "+String.format(Locale.getDefault(),"%.1f×",gain),14)
+                                Body("Amplificar Volume do Chat · "+String.format(Locale.getDefault(),"%.1f×",gain),14)
                                 Slider(value=gain,onValueChange={gain=it},valueRange=0.5f..4f,steps=6,
                                     onValueChangeFinished={
                                         startService(Intent(this@MainActivity,VoiceService::class.java)
                                             .setAction(VoiceService.GAIN).putExtra(VoiceService.GAIN,gain))
                                     })
-                                Primary(if(voice.forcedMute)"Silenciado pela administração" else if(voice.muted)"Reativar microfone" else "Silenciar microfone",!voice.forcedMute){control(VoiceService.MUTE)}
-                                if(packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)){
-                                    TextButton({startActivity(Intent(this@MainActivity,VoiceWindow::class.java))},
-                                        Modifier.align(Alignment.CenterHorizontally)){Text("Janela flutuante")}
-                                }
-                                TextButton({control(VoiceService.STOP)},Modifier.align(Alignment.CenterHorizontally)){Text("Encerrar voz")}
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if(error.isNotBlank())Text(error,color=coral)
+                            if(!voice.running)Primary("Ativar voz",!busy){
+                                error=""
+                                runCatching{control(VoiceService.START);openVoiceWindow=true}.onFailure{openVoiceWindow=false;error="Abra o app e confira o acesso ao microfone."}
+                            } else {
+                                Primary("Encerrar Chat",true){control(VoiceService.STOP)}
                             }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                                 TextButton({setup=true}){Text("Permissões",color=soft)}
