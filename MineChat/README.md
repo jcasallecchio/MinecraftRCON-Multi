@@ -1,5 +1,10 @@
 # MineChat para Android
 
+## Versão 0.1.7
+
+A janela flutuante usa um microfone circular. Toque na janela para abrir os controles de imagem em imagem do Android e silenciar ou reativar o microfone. Fechar a janela mantém a sessão de voz enquanto o serviço estiver ativo. O Android controla a moldura e os botões da janela.
+
+
 ## Versão 0.1.6
 
 Atualize os dois aparelhos. Com a voz ativa, ajuste **Volume das vozes** de 0,5× a 4× no MineChat. O padrão é 2,5×. A preferência fica no próprio aparelho, sem alterar o volume do jogo. Se o som distorcer, reduza o ganho. Use fones se os dois aparelhos estiverem na mesma sala.
