@@ -11,8 +11,15 @@ using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
+[assembly: AssemblyTitle("MineChat Desktop")]
+[assembly: AssemblyProduct("MineChat")]
+[assembly: AssemblyCompany("MineChat")]
+[assembly: AssemblyDescription("Chat de voz por proximidade")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
+
 internal static class Program {
-    internal const string Version = "1.0.0";
+    internal const string Version = "1.0.1";
     internal const string Root = "https://app.jose.casallecchio.nom.br/minedev/";
     internal static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MineChatDesktop");
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern bool SetDllDirectory(string path);
@@ -61,7 +68,7 @@ internal sealed class DesktopForm : Form {
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     public DesktopForm() {
         Text="MineChat Desktop"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        MinimumSize=new Size(410,440); Size=new Size(520,760); StartPosition=FormStartPosition.CenterScreen;
+        MinimumSize=new Size(680,490); Size=new Size(920,510); StartPosition=FormStartPosition.CenterScreen;
         web.Dock=DockStyle.Fill; Controls.Add(web);
         tray.Icon=Icon; tray.Text="MineChat Desktop"; tray.Visible=true;
         var menu=new ContextMenuStrip();
@@ -85,9 +92,15 @@ internal sealed class DesktopForm : Form {
                 core.Settings.AreDefaultContextMenusEnabled=false;
                 core.NavigationStarting+=(o,a)=>{if(!Allowed(a.Uri))a.Cancel=true;};
                 core.NewWindowRequested+=(o,a)=>a.Handled=true;
-                core.PermissionRequested+=(o,a)=>{a.State=AllowedOrigin(a.Uri)&&a.PermissionKind==CoreWebView2PermissionKind.Microphone?CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;};
+                // Reset the previous release's saved autoplay denial for this origin.
+                await core.Profile.SetPermissionStateAsync(CoreWebView2PermissionKind.Autoplay, Program.Root, CoreWebView2PermissionState.Allow);
+                core.PermissionRequested+=(o,a)=>{
+                    bool voicePermission=a.PermissionKind==CoreWebView2PermissionKind.Microphone ||
+                        a.PermissionKind==CoreWebView2PermissionKind.Autoplay;
+                    a.State=AllowedOrigin(a.Uri)&&voicePermission?CoreWebView2PermissionState.Allow:CoreWebView2PermissionState.Deny;
+                };
                 core.WebMessageReceived+=(o,a)=>{if(!Allowed(a.Source))return;switch(a.TryGetWebMessageAsString()){case "ptt-on":ptt=true;break;case "ptt-off":ptt=false;break;case "updates":CheckUpdate(true);break;}};
-                core.Navigate(Program.Root+"voice_desktop.php");
+                core.Navigate(Program.Root+"voice_desktop.php?version="+Program.Version);
                 RegisterHotKey(Handle,Hotkey,0x4006,(uint)Keys.M);
                 keys.Start(); CheckUpdate(false);
             } catch(Exception ex) {
@@ -111,10 +124,11 @@ internal sealed class DesktopForm : Form {
         try {
             using(var client=new WebClient()){
                 string root=Program.Root+"minechat-windows/";
+                client.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
                 var manifest=new JavaScriptSerializer().Deserialize<Release>(await client.DownloadStringTaskAsync(root+"version.json"));
                 if(new Version(manifest.version)<=new Version(Program.Version)){if(manual)MessageBox.Show("MineChat está atualizado.");return;}
                 if(manifest.file!="MineChat-"+manifest.version+".exe"||!System.Text.RegularExpressions.Regex.IsMatch(manifest.sha256,"^[a-fA-F0-9]{64}$"))throw new InvalidDataException("Manifesto inválido.");
-                if(MessageBox.Show("Versão "+manifest.version+" disponível. Baixar e abrir?","MineChat",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+                if(MessageBox.Show("Atualização obrigatória para "+manifest.version+". Baixar e abrir agora?","MineChat",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
                 string target=Path.Combine(Program.Data,manifest.file);
                 string temp=target+".download";
                 await client.DownloadFileTaskAsync(root+manifest.file,temp);
@@ -124,6 +138,9 @@ internal sealed class DesktopForm : Form {
                 }
                 if(File.Exists(target))File.Delete(target);
                 File.Move(temp,target);
+                using(var reg=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
+                    if(reg!=null && reg.GetValue("MineChatDesktop")!=null)reg.SetValue("MineChatDesktop","\""+target+"\"");
+                }
                 Process.Start(target,"--wait-for-exit "+Process.GetCurrentProcess().Id);
                 exiting=true; Close();
             }

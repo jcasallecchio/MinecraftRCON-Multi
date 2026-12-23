@@ -20,14 +20,31 @@
     const list = await navigator.mediaDevices.enumerateDevices();
     for (const [id, kind] of [['mic','audioinput'],['speaker','audiooutput']]) {
       const select=el(id), old=select.value;
-      select.replaceChildren(new Option('PadrÃ£o do Windows',''), ...list.filter(d=>d.kind===kind && d.deviceId && d.deviceId!=='default').map((d,i)=>new Option(d.label || 'Dispositivo '+(i+1),d.deviceId)));
+      select.replaceChildren(new Option('PadrÃƒÂ£o do Windows',''), ...list.filter(d=>d.kind===kind && d.deviceId && d.deviceId!=='default').map((d,i)=>new Option(d.label || 'Dispositivo '+(i+1),d.deviceId)));
       select.value=old;
     }
   }
   navigator.mediaDevices?.addEventListener('devicechange',()=>devices().catch(()=>{}));
   devices().catch(()=>{});
-  el('speaker').onchange=()=> audioContext?.setSinkId?.(el('speaker').value).catch(e=>status(e.message));
-  el('gain').oninput=()=>{gain=Number(el('gain').value); el('gainValue').textContent=gain.toFixed(1).replace('.',',')+'Ã—'; connections.forEach(e=>volume(e,e.distance));};
+  async function setOutput(audio) {
+    if (audio.setSinkId) {
+      try { await audio.setSinkId(el('speaker').value); }
+      catch (error) { await audio.setSinkId('').catch(()=>{}); status('SaÃ­da selecionada indisponÃ­vel. Usando a saÃ­da padrÃ£o.'); }
+    }
+  }
+  el('speaker').onchange=()=> { connections.forEach(e=>{if(e.audio)setOutput(e.audio);}); };
+  el('testSound').onclick=async()=>{
+    const test = new AudioContext();
+    const audio = new Audio();
+    const dest=test.createMediaStreamDestination();
+    const osc=test.createOscillator(), volume=test.createGain();
+    volume.gain.value=.13; osc.frequency.value=660;
+    osc.connect(volume).connect(dest); audio.srcObject=dest.stream;
+    try { await test.resume(); await setOutput(audio); await audio.play(); osc.start(); osc.stop(test.currentTime+.45); }
+    catch(e){status('Falha no teste de saÃ­da: '+e.message);}
+    setTimeout(()=>{audio.pause(); audio.srcObject=null;test.close();},850);
+  };
+  el('gain').oninput=()=>{gain=Number(el('gain').value); el('gainValue').textContent=gain.toFixed(1).replace('.',',')+'Ãƒâ€”'; connections.forEach(e=>volume(e,e.distance));};
   el('ptt').onchange=()=>{pressed=false;setMuted(muted);desktop?.postMessage(el('ptt').checked?'ptt-on':'ptt-off');};
   desktop?.addEventListener('message',event=>{if(event.data==='mute'&&running)setMuted(!muted);if(event.data==='ptt-down'||event.data==='ptt-up'){pressed=event.data==='ptt-down';setMuted(muted);}});
   el('updates').onclick=()=>desktop?.postMessage('updates');
@@ -40,7 +57,7 @@
       body: JSON.stringify({action, csrf, ...data})
     });
     const result = await response.json();
-    if (!response.ok || result.error) { const error = new Error(result.error || 'Falha na conexÃ£o.'); error.expired = result.expired; throw error; }
+    if (!response.ok || result.error) { const error = new Error(result.error || 'Falha na conexÃƒÂ£o.'); error.expired = result.expired; throw error; }
     return result;
   }
   function closePeer(id) {
@@ -52,7 +69,7 @@
     entry.pc.close();
     if (entry.source) entry.source.disconnect();
     if (entry.gain) entry.gain.disconnect();
-    if (entry.audio) entry.audio.remove();
+    if (entry.audio) { entry.audio.pause(); entry.audio.srcObject=null; entry.audio.remove(); }
   }
   function closeAll() { [...connections.keys()].forEach(closePeer); }
   function setMuted(value) {
@@ -63,7 +80,7 @@
   function volume(entry, distance) {
     const level = deaf ? 0 : gain * Math.max(0, 1 - distance / 40);
     if (entry.gain) entry.gain.gain.value = level;
-    if (entry.audio) entry.audio.volume = Math.min(1, level);
+    if (entry.audio) entry.audio.volume = entry.gain ? 1 : Math.min(1, level);
   }
   async function signal(id, value) { await request('signal', {target: id, signal: value}); }
   function makePeer(id, distance) {
@@ -75,20 +92,33 @@
     pc.onicecandidate = event => {
       if (event.candidate) signal(id, {type: 'ice', candidate: event.candidate.toJSON()}).catch(() => {});
     };
-    pc.ontrack = event => {
-      const remote = event.streams[0] || new MediaStream([event.track]);
-      if (audioContext) {
-        entry.source = audioContext.createMediaStreamSource(remote);
-        entry.gain = audioContext.createGain();
-        entry.source.connect(entry.gain).connect(audioContext.destination);
-      } else {
-        entry.audio = document.createElement('audio');
-        entry.audio.autoplay = true;
-        entry.audio.srcObject = remote;
-        el('voiceAudio').append(entry.audio);
-        entry.audio.play().catch(() => status('Toque na pÃ¡gina para permitir a reproduÃ§Ã£o.'));
-      }
+    pc.ontrack = async event => {
+      entry.remote = event.streams[0] || new MediaStream([event.track]);
+      const audio = document.createElement('audio');
+      entry.audio = audio;
+      audio.autoplay = true;
+      audio.srcObject = entry.remote;
       volume(entry, entry.distance);
+      el('voiceAudio').append(audio);
+      try {
+        await setOutput(audio);
+        await audio.play();
+        if (audioContext && audioContext.state === 'running') {
+          entry.source = audioContext.createMediaStreamSource(entry.remote);
+          entry.gain = audioContext.createGain();
+          entry.destination = audioContext.createMediaStreamDestination();
+          entry.source.connect(entry.gain).connect(entry.destination);
+          volume(entry, entry.distance);
+          audio.srcObject = entry.destination.stream;
+          try { await audio.play(); }
+          catch (_) {
+            entry.source.disconnect(); entry.gain.disconnect(); entry.gain=null;
+            volume(entry, entry.distance);
+            audio.srcObject=entry.remote; await audio.play();
+          }
+        }
+        volume(entry, entry.distance);
+      } catch (error) { status('Falha na reproduÃ§Ã£o: '+error.message); }
     };
     pc.onconnectionstatechange = () => {
       if (['failed', 'closed', 'disconnected'].includes(pc.connectionState)) closePeer(id);
@@ -122,8 +152,8 @@
       if (!running) return;
       available = data.available; forced = !!data.muted;
       if (!available) {
-        setMuted(muted); closeAll();
-        status('Aguardando posiÃ§Ã£o atual no Minecraft. Microfone mutado.');
+        setMuted(muted); closeAll(); el('voicePeers').replaceChildren();
+        status('Aguardando posiÃƒÂ§ÃƒÂ£o atual no Minecraft. Microfone mutado.');
       } else {
         setMuted(muted);
         const nearby = new Map(data.peers.map(p => [p.id, p]));
@@ -148,18 +178,18 @@
         }
         el('voicePeers').replaceChildren(...data.peers.map(p => {
           const item = document.createElement('li');
-          item.textContent = p.name + ' Â· ' + p.distance + ' blocos';
+          item.textContent = p.name + ' Ã‚Â· ' + p.distance + ' blocos';
           return item;
         }));
-        status('Conectado Â· ' + (forced ? 'Microfone silenciado pela administraÃ§Ã£o' : muted ? 'microfone mutado' : 'microfone ativo'));
+        status('Conectado Ã‚Â· ' + (forced ? 'Microfone silenciado pela administraÃƒÂ§ÃƒÂ£o' : muted ? 'microfone mutado' : 'microfone ativo'));
       }
     } catch (error) {
       available = false; setMuted(muted); closeAll();
       status(error.message);
       if (error.expired && running) {
-        try { const next=await request('connect'); self=next.peer; iceServers=next.iceServers; el('voiceIdentity').textContent=next.name+' Â· '+next.world; }
+        try { const next=await request('connect'); self=next.peer; iceServers=next.iceServers; el('voiceIdentity').textContent=next.name+' Ã‚Â· '+next.world; }
         catch (_) { await leave(false); return; }
-      } else if (/expirada|convite|SessÃ£o invÃ¡lida/.test(error.message)) { await leave(false); return; }
+      } else if (/expirada|convite|SessÃƒÂ£o invÃƒÂ¡lida/.test(error.message)) { await leave(false); return; }
     }
     if (running) timer = setTimeout(poll, 1000);
   }
@@ -180,7 +210,7 @@
       const device = await request('device-status');
       remembered = !!device.name;
       el('voiceRemembered').hidden = !remembered;
-      el('voiceRemembered').textContent = remembered ? device.name + ' Â· ' + device.world : ''; document.querySelector('.hint').hidden=remembered;
+      el('voiceRemembered').textContent = remembered ? device.name + ' Ã‚Â· ' + device.world : ''; document.querySelector('.hint').hidden=remembered;
       el('voiceForget').hidden = !remembered;
       el('voiceCode').hidden = remembered;
       el('voiceCode').disabled = remembered;
@@ -192,35 +222,57 @@
     try { await request('forget'); await showDevice(); status('Dispositivo esquecido.'); }
     catch (error) { status(error.message); }
   };
+  let versionAllowed = false;
+  const currentVersion = new URLSearchParams(location.search).get('version') || '1.0.0';
+  function versionParts(v) { return v.split('.').map(Number); }
+  function older(a,b) { const x=versionParts(a),y=versionParts(b); for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);} return false; }
+  async function verifyVersion() {
+    try {
+      const res=await fetch('minechat-windows/version.json?t='+Date.now(),{cache:'no-store'});
+      if(!res.ok)throw new Error();
+      const manifest=await res.json();
+      if(!/^\d+\.\d+\.\d+$/.test(manifest.version))throw new Error();
+      versionAllowed=!older(currentVersion,manifest.version);
+      el('updateMessage').textContent='VersÃ£o desatualizada. Instale o MineChat '+manifest.version+' para continuar.';
+    } catch (_) {
+      versionAllowed=false; el('updateMessage').textContent='NÃ£o foi possÃ­vel verificar a versÃ£o. Tente novamente.';
+    }
+    if(!versionAllowed && running)await leave();
+    el('workspace').hidden=!versionAllowed; el('updateGate').hidden=versionAllowed;
+  }
+  el('updateNow').onclick=()=>desktop?.postMessage('updates');
+  verifyVersion(); setInterval(verifyVersion,30000);
   showDevice();
   el('voiceJoin').addEventListener('submit', async event => {
     event.preventDefault();
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-      status('Microfone indisponÃ­vel. Abra esta pÃ¡gina em HTTPS em um navegador compatÃ­vel.'); return;
+      status('Microfone indisponÃƒÂ­vel. Abra esta pÃƒÂ¡gina em HTTPS em um navegador compatÃƒÂ­vel.'); return;
     }
     const button = event.currentTarget.querySelector('button');
     button.disabled = true;
+    if (!versionAllowed) return;
     try {
+      audioContext = new AudioContext(); await audioContext.resume();
       stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl:true, ...(el('mic').value ? {deviceId:{exact:el('mic').value}}:{})}, video: false});
       stream.getAudioTracks().forEach(track => { track.enabled = false; });
+      if(!versionAllowed)throw new Error('AtualizaÃ§Ã£o obrigatÃ³ria.');
       const data = remembered ? await request('connect') : await request('redeem', {code: el('voiceCode').value.trim()});
       self = data.peer; iceServers = data.iceServers;
       if (window.AudioContext) {
-        audioContext = new AudioContext();
         await audioContext.resume().catch(() => {});
-        if(el('speaker').value && audioContext.setSinkId) await audioContext.setSinkId(el('speaker').value);
+
         analyser=audioContext.createAnalyser(); analyser.fftSize=256; audioContext.createMediaStreamSource(stream).connect(analyser);
         await devices(); el('mic').disabled=true;
       }
       muted = true; deaf = false; available = false; running = true;
-      el('voiceIdentity').textContent = data.name+' Â· '+data.world;
+      el('voiceIdentity').textContent = data.name+' Ã‚Â· '+data.world;
       el('voiceJoin').hidden = true; el('voiceForget').hidden = true;
       el('voiceControls').hidden = false;
-      el('voiceDeafen').textContent = 'Desativar Ã¡udio'; setMuted(true);
+      el('voiceDeafen').textContent = 'Desativar ÃƒÂ¡udio'; setMuted(true);
       setMuted(false); await poll();
     } catch (error) {
       await leave(false);
-      status(error.name === 'NotAllowedError' ? 'PermissÃ£o de microfone negada.' : error.message);
+      status(error.name === 'NotAllowedError' ? 'PermissÃƒÂ£o de microfone negada.' : error.message);
     } finally { button.disabled = false; }
   });
   el('voiceMute').onclick = () => {
@@ -231,7 +283,7 @@
   el('voiceDeafen').onclick = () => {
     deaf = !deaf;
     connections.forEach(entry => volume(entry, entry.distance));
-    el('voiceDeafen').textContent = deaf ? 'Ativar Ã¡udio' : 'Desativar Ã¡udio';
+    el('voiceDeafen').textContent = deaf ? 'Ativar ÃƒÂ¡udio' : 'Desativar ÃƒÂ¡udio';
   };
   el('voiceLeave').onclick = () => leave();
   window.addEventListener('pagehide', () => {

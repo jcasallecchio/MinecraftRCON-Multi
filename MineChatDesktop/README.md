@@ -18,3 +18,9 @@ Execute build.ps1 em PowerShell. O script obtém uma versão fixa do SDK WebView
 Incremente Program.Version, execute build.ps1 e publique o executável como MineChat-VERSAO.exe no diretório HTTPS minechat-windows. Publique version.json com os campos version, file e sha256 do executável. A aplicação verifica o hash recebido via HTTPS, baixa a versão e abre o novo executável após encerrar a versão atual. O executável atualizado fica em %LOCALAPPDATA%\MineChatDesktop. O arquivo original permanece disponível.
 
 A versão inicial não contém assinatura Authenticode. A distribuição pública com certificado de assinatura de código é recomendada para estabelecer a identidade do editor no Windows.
+
+## Versão 1.0.1
+
+A janela padrão tem 920 × 510 pixels, com a paisagem do MineChat Android e controles distribuídos em duas colunas. A seleção de saída usa o dispositivo de reprodução associado ao elemento de áudio. O botão Testar reproduz um sinal curto para verificar a saída independentemente da conexão WebRTC. O WebView2 autoriza a reprodução automática para a origem do MineDev e corrige a permissão salva pela versão anterior.
+
+O cliente verifica o manifesto ao abrir e a cada 30 segundos. Se uma versão superior estiver disponível, a interface de voz fica bloqueada até a atualização. A publicação deve manter o manifesto atualizado após disponibilizar o executável correspondente. Se a verificação estiver indisponível, a interface fica bloqueada até a consulta voltar a funcionar.
