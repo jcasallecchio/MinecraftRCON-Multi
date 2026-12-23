@@ -79,8 +79,13 @@
   function setMuted(value) {
     muted = value;
     if (stream) stream.getAudioTracks().forEach(track => { track.enabled = !muted && available && !forced && (!el('ptt').checked || pressed); });
-    el('micState').textContent = muted ? 'Microfone silenciado' : forced ? 'Silenciado pela administração' : !available ? 'Microfone local · aguardando jogador' : el('ptt').checked && !pressed ? 'Microfone local · pressione F8' : 'Microfone ativo';
-    el('voiceMute').textContent = muted ? 'Ativar microfone' : 'Mutar microfone';
+    const button = el('voiceMute');
+    const transmitting = !!stream?.getAudioTracks()[0]?.enabled;
+    button.disabled = forced;
+    button.dataset.state = forced || muted ? 'off' : transmitting ? 'on' : 'waiting';
+    button.setAttribute('aria-pressed', String(transmitting));
+    button.textContent = forced ? 'Microfone bloqueado' : muted ? 'Ativar microfone' : 'Silenciar microfone';
+    button.title = forced ? 'Silenciado pela administração' : muted ? 'Microfone silenciado' : !available ? 'Aguardando posição no Minecraft' : el('ptt').checked && !pressed ? 'Pressione F8 para falar' : 'Microfone ativo';
   }
   function volume(entry, distance) {
     const level = deaf ? 0 : gain * Math.max(0, 1 - distance / 40);
@@ -191,7 +196,7 @@
       if (!running) return;
       available = data.available; forced = !!data.muted;
       if (!available) {
-        setMuted(muted); closeAll(); el('voicePeers').replaceChildren();
+        setMuted(muted); closeAll();
         status('Aguardando a posição do jogador no Minecraft.');
       } else {
         setMuted(muted);
@@ -215,12 +220,7 @@
           const entry = connections.get(p.id);
           if (entry) { entry.distance = p.distance; volume(entry, p.distance); }
         }
-        el('voicePeers').replaceChildren(...data.peers.map(p => {
-          const item = document.createElement('li');
-          item.textContent = p.name + ' · ' + p.distance + ' blocos';
-          return item;
-        }));
-        status('Conectado · ' + (forced ? 'Microfone silenciado pela administração' : muted ? 'microfone mutado' : 'microfone ativo'));
+        status('');
       }
     } catch (error) {
       available = false; setMuted(muted); closeAll();
@@ -313,7 +313,7 @@
       el('voiceIdentity').textContent = data.name+' · '+data.world;
       el('voiceJoin').hidden = true; el('voiceForget').hidden = true;
       el('voiceControls').hidden = false;
-      el('voiceDeafen').textContent = 'Desativar áudio'; setMuted(true);
+      updateAudioButton(); setMuted(true);
       setMuted(false); await poll();
     } catch (error) {
       await leave(false);
@@ -323,12 +323,19 @@
   el('voiceMute').onclick = () => {
 
     setMuted(!muted);
-    status(muted ? 'Microfone silenciado.' : available ? 'Microfone ativo.' : 'Aguardando a posição do jogador no Minecraft.');
+
   };
+  function updateAudioButton() {
+    const button = el('voiceDeafen');
+    button.textContent = deaf ? 'Ativar áudio' : 'Desativar áudio';
+    button.dataset.state = deaf ? 'off' : 'on';
+    button.setAttribute('aria-pressed', String(!deaf));
+    button.title = deaf ? 'Áudio silenciado' : 'Áudio ativo';
+  }
   el('voiceDeafen').onclick = () => {
     deaf = !deaf;
     connections.forEach(entry => volume(entry, entry.distance));
-    el('voiceDeafen').textContent = deaf ? 'Ativar áudio' : 'Desativar áudio';
+    updateAudioButton();
   };
   el('voiceLeave').onclick = () => leave();
   window.addEventListener('pagehide', () => {
