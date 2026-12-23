@@ -1,0 +1,15 @@
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101812;color:#e3eee4}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:16px}
+.voice-card{width:min(100%,480px);background:#17221a;border:1px solid #354b39;border-radius:18px;padding:clamp(18px,5vw,32px)}
+.voice-brand{color:#a7e476;font:600 .8rem monospace;letter-spacing:.12em}
+h1{font-size:1.65rem;margin:.4em 0} h2{font-size:1.1rem}
+p,li{line-height:1.5;color:#b9cbbd}
+form,section{display:grid;gap:10px;margin-top:20px}
+[hidden]{display:none!important}
+input,button{font:inherit;border-radius:9px;padding:12px;border:1px solid #415a46;min-height:44px}
+input{width:100%;background:#101812;color:inherit}
+button{background:#29452f;color:#d9f4c6;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+#voiceStatus{font-size:.9rem;overflow-wrap:anywhere}
+ul{padding-left:1.3em}

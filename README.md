@@ -17,6 +17,7 @@
 - **Atualização automática do Bedrock.** Cada instância consulta a distribuição oficial na inicialização e preserva seu mundo e arquivos próprios durante atualizações.
 - **MineDev Console multi-instância.** Selecione um servidor também no celular para ver telemetria, alternar Terminal/Feed de jogadores no mesmo quadro, consultar estatísticas e explorar um mapa web dos chunks já descobertos. O painel pode ser instalado na tela inicial como aplicativo web.
 - **MineDev Web opcional.** Um segundo add-on do mesmo repositório hospeda o painel com Apache/PHP no Home Assistant e mantém configuração, histórico e mapas em `/share`.
+- **MineChat para Android e Windows.** Voz por proximidade, vínculo por Gamertag, troca automática de mundo, alcance configurável e atualizações pelo servidor.
 - **Backups e restauração por mundo.** Agendamento, retenção e operação autenticada são separados por instância.
 - **Padrões de acesso claros.** A allowlist de jogadores começa desligada; o envio opcional de telemetria do servidor Bedrock à Mojang/Microsoft começa ligado, com controles para ambos.
 
@@ -31,6 +32,15 @@
 Para instalar todos os componentes, comece pelo [roteiro de instalação do zero](docs/instalacao-do-zero.md). Veja também [configuração, portas e migração](MinecraftRCON/DOCS.md), [acesso remoto com DuckDNS ou DNS](docs/acesso-remoto.md) e [instalação do MineDev](console/README.md).
 
 Para o mapa MineDev, a partir do add-on **0.4.0** o Home Assistant gera a camada inicial da seed e processa estruturas e outros locais por setor. O snapshot dos chunks explorados ainda usa o uNmINeD CLI em um computador com acesso ao compartilhamento. Consulte [preparação completa do mapa](console/README.md#preparar-uma-instalação-nova-do-mapa).
+
+## MineChat — voz por proximidade
+
+| Cliente | Instalação e atualização | Download de produção |
+| --- | --- | --- |
+| Android 1.0.1 | [Guia completo](MineChat/README.md) | [APK assinado](https://app.jose.casallecchio.nom.br/minedev/minechat-production/minechat.apk) |
+| Windows 1.0.4 | [Guia completo](MineChatDesktop/README.md) | [EXE portátil x64](https://app.jose.casallecchio.nom.br/minedev/minechat-windows/MineChat-1.0.4.exe) |
+
+Os binários acima atendem ao servidor de JCasallecchio. Para hospedar o seu próprio servidor, siga os guias de compilação e publicação. Configure o [serviço de voz](MineDevWeb/console/VOICE.md) e, se necessário, o [MineChat TURN](MineChatTurn/README.md). Os jogadores solicitam um código privado com `/m:voz` no Minecraft e conversam no Android, no Windows ou no navegador, dentro do alcance configurado por mundo.
 
 ## Console e segurança
 
@@ -49,6 +59,10 @@ O MineDev é um painel PHP opcional. O add-on MineDev Web inclui a hospedagem ne
 | [MineDev Web](MineDevWeb/DOCS.md) | Add-on opcional de Apache/PHP no Home Assistant e primeiro acesso |
 | [Hospedagem do MineDev](docs/hospedagem-minedev.md) | Apache/PHP, publicação dos arquivos e verificação de segurança |
 | [Pacotes adicionais](docs/pacotes-adicionais.md) | Behavior/resource packs e associação por mundo |
+| [Voz por proximidade](MineDevWeb/console/VOICE.md) | Instalação e configuração de voz, administração e diagnóstico |
+| [MineChat Android](MineChat/README.md) | Instalação, atualização, assinatura e publicação do APK |
+| [MineChat Desktop](MineChatDesktop/README.md) | Instalação, atualização e publicação do EXE e da interface |
+| [MineChat TURN](MineChatTurn/README.md) | Rede, portas, DNS e credenciais do retransmissor |
 | [Histórico](MinecraftRCON/CHANGELOG.md) | Alterações desta linha multi-instância |
 
 ## Limites conhecidos

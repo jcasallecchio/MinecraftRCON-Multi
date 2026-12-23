@@ -16,3 +16,7 @@ Guarde a senha mostrada; ela não é gravada em texto puro. O instalador não so
 5. Verifique no navegador que `/minedev/.env.example` e `/minedev/tools/initialize.php` retornam HTTP **403**. Se não retornarem, pare o add-on e corrija o Apache antes de usar o painel. A porta `8099` é HTTP; configure HTTPS no proxy/rede apropriado para acesso fora da LAN.
 
 O add-on copia o código da versão instalada para `/share/htdocs/minedev` ao iniciar, sem substituir `.env` e arquivos gerados em `storage/`. Uma atualização do MineDev Web sincroniza o código, mas preserva o login, mapas e histórico. Para mapa de seed, mantenha `seed_storage_path=/share/htdocs/minedev/storage` no MinecraftRCON Multi e siga [o roteiro de instalação](../docs/instalacao-do-zero.md#4-preparar-o-mapa).
+
+## Voz por proximidade e clientes MineChat
+
+A versão 0.1.7 inclui a interface atual de administração da voz, o cliente web do MineChat Desktop e o alcance configurável por mundo. Consulte [guia da voz](console/VOICE.md), [MineChat Android](../MineChat/README.md) e [MineChat Desktop](../MineChatDesktop/README.md). Os executáveis e manifestos são publicados separadamente na hospedagem pelo administrador. Ao atualizar o add-on, os canais de distribuição e o estado privado são preservados.

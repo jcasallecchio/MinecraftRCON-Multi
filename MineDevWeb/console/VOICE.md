@@ -1,37 +1,52 @@
-# Voz por proximidade
+# Voz por proximidade no MineDev
 
-No Android, use o [MineChat](../../MineChat/README.md) para manter a conversa enquanto joga. O app usa a mesma API do navegador a partir do MineDev Web 0.1.5. Cada dispositivo precisa de seu próprio código. A sessão de voz mais recente substitui a anterior para a mesma Gamertag no mesmo mundo.
+O MineChat integra jogadores Minecraft Bedrock no Android, Windows e navegador. O áudio via WebRTC acompanha os jogadores do mesmo mundo e dimensão, respeitando o alcance configurado pelo administrador.
 
-## Acesso pelo navegador
+## 1. Preparar o servidor
 
-1. Entre no mundo Bedrock e envie `/voz` no jogo.
-2. O servidor envia um código privado de 10 dígitos ao jogador.
-3. Abra a página HTTPS `/minedev/voice.php`, digite o código e autorize o microfone.
-4. O navegador fica autorizado por até um ano, renovado ao conectar. Nas próximas visitas basta conectar. Use **Esquecer este dispositivo** em computadores compartilhados.
+1. Instale [MinecraftRCON Multi 0.4.5 ou superior](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/MinecraftRCON/DOCS.md) e [MineDev Web 0.1.7 ou superior](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/MineDevWeb/DOCS.md). Na hospedagem manual, publique todos os arquivos de `MineDevWeb/console/` conforme o [guia de hospedagem](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/docs/hospedagem-minedev.md).
+2. Configure as instâncias e o token da API RCON no `.env` do MineDev. O PHP precisa de cURL, acesso à API por rede local e escrita em `storage/`. O behavior pack de voz é instalado pelo MinecraftRCON Multi e registra `/m:voz` (ou `/voz`, conforme o registro do comando). O servidor precisa de `online-mode=true`. O pack preserva os pacotes existentes. Faça backup do mundo antes de alterar behavior packs.
+3. Sirva o console por HTTPS com certificado válido. As rotas `voice_api.php`, `voice.php`, `voice_desktop.php` e os canais de distribuição dos aplicativos precisam ser acessíveis ao jogador. Não exija o login administrativo nesses caminhos nem exponha as portas RCON à internet. O painel administrativo continua protegido pela sessão do MineDev.
+4. Para redes diferentes, instale [MineChat TURN](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/MineChatTurn/README.md) ou use um TURN compatível. Configure `VOICE_STUN_URL`, `VOICE_TURN_URL` e `VOICE_TURN_SECRET` no `.env` privado do MineDev. A chave precisa corresponder ao serviço TURN, sem aparecer no APK, na página ou no Git. As credenciais temporárias são geradas para sessões autorizadas.
 
-O código expira em cinco minutos e só pode ser usado uma vez. O servidor precisa de `online-mode=true`. O código é vinculado à GameTag identificada pelo Bedrock. A autorização é armazenada em cookie seguro neste navegador. Se apagar cookies ou trocar de navegador, envie `/voz` novamente.
+Exemplo de configuração, substituindo o domínio e o segredo pelos seus valores.
 
-Ao trocar de instância, o MineDev procura a GameTag vinculada nas posições online das instâncias configuradas. Quando encontra uma única correspondência, atualiza o mundo da sessão e renegocia a voz automaticamente. A detecção acompanha a atualização das posições e pode levar alguns segundos. Se houver mais de uma correspondência ou as posições estiverem indisponíveis, o vínculo permanece no mundo anterior até a identificação ser possível.
+~~~ini
+VOICE_STUN_URL=stun:voz.example.org:3478
+VOICE_TURN_URL=turn:voz.example.org:3478
+VOICE_TURN_SECRET=SEU_SEGREDO_PRIVADO
+~~~
 
-A voz usa WebRTC entre navegadores. O servidor de sinalização aceita pares da mesma instância e dimensão, a até 40 blocos. O volume diminui com a distância. Posições vêm do `querytarget` do Bedrock e são amostradas periodicamente. Se estiverem indisponíveis, a conexão de voz é suspensa. O áudio não é gravado pelo MineDev.
+Para a solução MineChat TURN do repositório, encaminhe 3478/TCP e UDP e 29000–29019/UDP conforme o [guia específico](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/MineChatTurn/README.md). Utilize DNS direcionado ao IP público; se houver Cloudflare, mantenha o endereço do TURN em DNS-only. Redes com CGNAT ou NAT restritivo podem exigir outro retransmissor acessível. O túnel HTTP do site MineDev continua separado do tráfego UDP de voz.
 
-## Rede e limitações
+## 2. Instalar os clientes
 
-Consulte o [guia do MineChat TURN](../../MineChatTurn/README.md) para instalar o retransmissor opcional no Home Assistant. O MineDev Web 0.1.6 oferece UDP e TCP quando recebe uma URL `turn:` sem parâmetros. Se alterar a configuração, o MineChat renegocia a conexão e o navegador pode precisar reconectar.
+- [MineChat Android](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/MineChat/README.md) — APK, permissões, ícone flutuante, vinculação, compilação e atualização.
+- [MineChat Desktop](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/MineChatDesktop/README.md) — EXE portátil, requisitos do Windows, dispositivos, atualização e publicação.
+- Navegador — acesse `/minedev/voice.php` por HTTPS, informe o código privado e permita o microfone. O navegador pode suspender áudio em segundo plano no celular; para jogar continuamente use o aplicativo Android ou Desktop.
 
-- Fora de localhost, o navegador exige HTTPS válido para o microfone. Use o domínio HTTPS existente do MineDev.
-- Para conexões entre redes diferentes, configure um servidor STUN/TURN no `.env` do MineDev. `VOICE_STUN_URL` é opcional. Para coturn com autenticação REST, configure `VOICE_TURN_URL` e `VOICE_TURN_SECRET` com o segredo do servidor. As credenciais temporárias são emitidas apenas para sessões convidadas.
-- Sem TURN, algumas redes móveis ou NATs restritivos podem impedir a conexão. O TURN precisa estar acessível nas portas configuradas no seu servidor.
-- O navegador pode suspender o áudio em segundo plano, especialmente no celular. No MineChat, toque em **Ativar voz** antes de voltar ao jogo. Se quiser os controles de voz na notificação, permita as notificações do aplicativo.
-- A identidade é vinculada à GameTag pelo servidor. Quem receber o código pode usá-lo. O áudio é ponto a ponto ou passa pelo TURN, conforme a rede. A proximidade depende da cooperação dos clientes WebRTC.
+Os executáveis publicados no servidor de JCasallecchio já apontam para esse servidor. Administradores de uma instalação própria devem ajustar os endereços no código-fonte e publicar seus próprios aplicativos, conforme os guias. Os downloads e manifestos permanecem em subpastas da hospedagem MineDev e não fazem parte do add-on compilado.
 
-O add-on adiciona o behavior pack de voz ao mundo e preserva os packs existentes. A ativacao de behavior packs pode afetar conquistas. Faca backup antes da atualizacao.
+## 3. Vincular e conversar
 
-Se houver conflito com outro comando voz, use /m:voz.
+1. Entre no mundo Bedrock e execute `/m:voz` no jogo.
+2. Digite o código recebido no cliente. O código privado de dez dígitos expira em cinco minutos e só pode ser usado uma vez. Cada dispositivo precisa de um código próprio.
+3. Ative a voz e entre no alcance do outro jogador. O aplicativo acompanha a posição da Gamertag, não o dispositivo em que o Minecraft está rodando.
 
-## Alcance configurável por mundo
+O vínculo tem validade renovável de um ano. Ao trocar de instância, o MineDev localiza a Gamertag online e ajusta a sessão automaticamente quando existe uma correspondência única. Se não houver posição válida, a transmissão fica suspensa. A posição é obtida por `querytarget` e amostrada periodicamente. A sessão de voz mais recente substitui a anterior para a mesma Gamertag no mesmo mundo.
 
-Na aba Chat por Voz do MineDev, selecione o mundo, informe o alcance em blocos (10 a 200) e clique em Salvar alcance. O valor padrão é 40 e fica salvo por instância no estado privado do serviço de voz. A alteração entra em vigor na próxima consulta das sessões, sem reiniciar o Bedrock. Jogadores de dimensões diferentes permanecem separados. O volume diminui linearmente até zero no limite configurado.
-Os clientes atualizados recebem a distância real e o alcance configurado. Clientes antigos recebem a distância proporcional ao alcance original de 40 blocos, preservando o comportamento de áudio durante a atualização. Atualize o MineChat Android para exibir a distância real.
+## 4. Administração
 
-O botão circular flutuante na aba Chat por Voz abre o formulário de alcance. A coluna Plataforma identifica Mobile ou Desktop pela classe do dispositivo que usa a API de voz e guarda apenas essa classificação. Vínculos antigos ainda sem identificação são atualizados na próxima comunicação do aplicativo.
+No MineDev, abra **Chat por Voz**. O botão circular flutuante abre o formulário de alcance. Selecione o mundo, defina um valor entre 10 e 200 blocos e salve. O padrão é 40, independente para cada instância. A mudança entra em vigor nas próximas consultas, sem reiniciar o Bedrock.
+
+A tabela mostra Gamertag, mundo, plataforma (Mobile/Desktop), status de áudio, presença no jogo, último acesso, tempo de sessão e vínculo. Os ícones permitem silenciar, escutar uma sessão autorizada e desvincular um dispositivo. A classe do dispositivo é identificada na próxima comunicação do cliente; vínculos antigos sem informação exibem um traço. Use a escuta administrativa de forma transparente e respeite a privacidade dos jogadores.
+
+A voz é cifrada, transmitida diretamente entre pares ou via TURN. O MineDev mantém o estado temporário da sessão e métricas de conexão, sem gravar o áudio. A proximidade é aplicada pelo servidor de sinalização e pelos clientes WebRTC.
+
+## 5. Atualizações e manutenção
+
+- Atualize o add-on MineDev Web pela loja do Home Assistant para sincronizar os arquivos da interface e da API. A pasta privada `.env`, o `storage/` e os canais de aplicativos já publicados são preservados.
+- Em hospedagem manual, sincronize o conteúdo atualizado de `MineDevWeb/console/` preservando `.env`, `storage/` e os diretórios `minechat-production` e `minechat-windows`.
+- Publique novos binários e manifestos pelos scripts dos clientes. Configure o proxy ou CDN para não armazenar em cache os manifestos `version.json`; preserve o acesso HTTPS aos arquivos de atualização. A interface Windows também tem uma revisão própria para atualizações web.
+- Teste os dois sentidos do áudio na mesma rede e em redes distintas. Depois teste o silenciamento, a troca de mundo, a distância acima/abaixo do limite e a atualização do aplicativo.
+- Se o código funcionar, mas o áudio falhar, confira o STUN/TURN, a presença e dimensão dos jogadores e as permissões do microfone. No Windows, use o botão Testar e o ícone de debug de áudio.

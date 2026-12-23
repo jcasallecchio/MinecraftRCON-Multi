@@ -6,12 +6,14 @@ on:
       - "console/**"
       - "MineDevWeb/**"
       - "tools/sync_minedev_web.py"
+      - "MineChat/tests/voice_protocol.py"
       - ".github/workflows/minedev-web-checks.yml"
   pull_request:
     paths:
       - "console/**"
       - "MineDevWeb/**"
       - "tools/sync_minedev_web.py"
+      - "MineChat/tests/voice_protocol.py"
       - ".github/workflows/minedev-web-checks.yml"
   workflow_dispatch:
 
@@ -25,7 +27,16 @@ jobs:
       - name: Check PHP syntax
         run: |
           sudo apt-get update
-          sudo apt-get install -y php-cli
+          sudo apt-get install -y php-cli php-curl
           find console -name '*.php' -type f -print0 | xargs -0 -n1 php -l
+      - name: Check voice protocol
+        run: |
+          php console/tools/test-voice.php
+          python MineChat/tests/voice_protocol.py
+      - name: Check voice JavaScript syntax
+        run: |
+          node --check console/assets/voice.js
+          node --check console/assets/voice-desktop.js
+          node --check console/assets/voice-devices.js
       - name: Check shell syntax
         run: bash -n MineDevWeb/run.sh

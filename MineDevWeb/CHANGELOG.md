@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.1.7
+
+- Integra o MineChat Desktop 1.0.4 e o MineChat Android 1.0.1, com troca automática de mundo e vínculos persistentes.
+- Adiciona alcance de voz de 10 a 200 blocos por instância, administração com ícones de plataforma, silenciamento, escuta e desvinculação.
+- Inclui reprodução direta no Desktop, Push-to-talk, contadores RTP opcionais e detecção de atualização da interface e do executável.
+- Sincroniza a distribuição manual e o pacote do add-on. Documenta instalação, compilação e publicação dos dois clientes.
+
 ## 0.1.6
 
 - Aceita as métricas temporárias de rede e reprodução do MineChat 0.1.6.

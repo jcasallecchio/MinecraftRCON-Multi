@@ -20,7 +20,7 @@ VOICE_TURN_URL=turn:voz.example.org:3478
 VOICE_TURN_SECRET=SUBSTITUA_PELOS_64_CARACTERES
 ```
 
-5. Inicie o complemento. Confira no log a inicialização, teste dois aparelhos com a voz ativada, no mesmo mundo e dimensão, a menos de 40 blocos. Teste também com um aparelho em dados móveis. Em caso de rotação da chave, reinicie o complemento e reconecte a voz nos clientes.
+5. Inicie o complemento. Confira no log a inicialização, teste dois aparelhos com a voz ativada, no mesmo mundo e dimensão, dentro do alcance configurado no MineDev (40 blocos por padrão). Teste também com um aparelho em dados móveis. Em caso de rotação da chave, reinicie o complemento e reconecte a voz nos clientes.
 
 ## Diagnóstico
 

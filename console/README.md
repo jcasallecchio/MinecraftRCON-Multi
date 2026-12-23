@@ -6,15 +6,15 @@ O navegador acessa o painel pelo Apache. O PHP chama as APIs RCON na rede de con
 
 ## Requisitos
 
-- [MinecraftRCON Multi](../MinecraftRCON/DOCS.md), com as APIs v1 acessíveis a partir do servidor web.
+- [MinecraftRCON Multi](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/MinecraftRCON/DOCS.md), com as APIs v1 acessíveis a partir do servidor web.
 - Apache 2.4 com PHP, `mod_rewrite` e suporte a `.htaccess` para a pasta do console. [Configuração de .htaccess no Apache](https://httpd.apache.org/docs/2.4/howto/htaccess.html)
 - PHP 8.2 ou mais recente, em uma versão que ainda receba correções de segurança. Habilite `curl` no PHP usado pelo Apache e tenha o PHP de linha de comando disponível para a configuração inicial. [Versões mantidas do PHP](https://www.php.net/supported-versions.php) · [Extensão cURL](https://www.php.net/manual/en/book.curl.php)
 
-No Home Assistant OS, use o [add-on MineDev Web](../MineDevWeb/DOCS.md) deste repositório. Ele já inclui Apache/PHP, cURL e `mod_rewrite` e copia o painel para `/share/htdocs/minedev`. Para instalar em um servidor Debian/Ubuntu separado, siga o [guia de hospedagem](../docs/hospedagem-minedev.md). Nesse caso, os cálculos da seed exigem que `storage/` também esteja acessível ao add-on MinecraftRCON Multi em `/share`.
+No Home Assistant OS, use o [add-on MineDev Web](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/MineDevWeb/DOCS.md) deste repositório. Ele já inclui Apache/PHP, cURL e `mod_rewrite` e copia o painel para `/share/htdocs/minedev`. Para instalar em um servidor Debian/Ubuntu separado, siga o [guia de hospedagem](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/docs/hospedagem-minedev.md). Nesse caso, os cálculos da seed exigem que `storage/` também esteja acessível ao add-on MinecraftRCON Multi em `/share`.
 
 ## 1. Instale os arquivos do console
 
-Baixe ou clone o repositório fora da raiz pública do Apache. Copie **o conteúdo da pasta `console/`**, incluindo os arquivos ocultos, para a pasta `minedev/` da hospedagem. Em um servidor com `/var/www/html` como raiz, a instalação terá esta estrutura.
+Baixe ou clone o repositório fora da raiz pública do Apache. Copie **o conteúdo da pasta `console/`** (idêntica à cópia empacotada em `MineDevWeb/console/`), incluindo os arquivos ocultos, para a pasta `minedev/` da hospedagem. Em um servidor com `/var/www/html` como raiz, a instalação terá esta estrutura.
 
 ~~~text
 /var/www/html/minedev/
@@ -91,7 +91,7 @@ O mapa usa dois conjuntos independentes. O snapshot de terreno mostra chunks gra
 
 Para preparar o mapa de uma instância nova:
 
-1. Configure o mundo no add-on e anote o ID e `world_name`. Para um mundo novo com seed conhecida, [grave `level-seed` antes da primeira inicialização](../MinecraftRCON/DOCS.md#definir-a-seed-de-um-mundo-novo). Em um mundo importado, use a seed real do mundo; alterar `server.properties` depois não muda o terreno existente.
+1. Configure o mundo no add-on e anote o ID e `world_name`. Para um mundo novo com seed conhecida, [grave `level-seed` antes da primeira inicialização](https://github.com/jcasallecchio/MinecraftRCON-Multi/blob/main/MinecraftRCON/DOCS.md#definir-a-seed-de-um-mundo-novo). Em um mundo importado, use a seed real do mundo; alterar `server.properties` depois não muda o terreno existente.
 2. Publique o snapshot de chunks conforme a seção seguinte.
 3. Instale MinecraftRCON Multi **0.4.0 ou superior**. No terminal do Home Assistant com acesso ao Docker do Supervisor, execute o gerador incluído no add-on. Troque ID e seed pelos valores da sua instância. O exemplo usa o caminho padrão do MineDev e o raio máximo de 32.768 blocos:
 
@@ -179,3 +179,7 @@ Acesse o painel por HTTPS e restrinja a hospedagem à rede local ou à VPN. Mant
 | O add-on retorna HTTP 401 ou 403 | Confira se os tokens são iguais e se `rcon_allowed_ips` permite o IP de origem do PHP. |
 | O painel mostra **Sem conexão** | A partir do host do PHP, consulte `curl http://192.168.1.50:19233/health` (troque para a porta da instância). O retorno `{"status":"ready"}` indica que a API responde e a sessão Bedrock correspondente está ativa. |
 | Trocar a instância mostra o mesmo mundo ou erro de identidade | Confira `BEDROCK_INSTANCES` no `.env`: cada ID deve apontar à API da sua posição na lista do add-on (`19233`, `19234` etc.). O MineDev bloqueia dados e comandos quando a API responde com outro `instance_id`. |
+
+## Chat por voz
+
+O painel inclui a administração do MineChat. Veja [instalação, configuração e atualização dos clientes Android e Windows](VOICE.md). Para publicar o painel a partir do código-fonte, mantenha a pasta `console/` sincronizada com `MineDevWeb/console/` usando o script `tools/sync_minedev_web.py`.

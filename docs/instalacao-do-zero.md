@@ -35,6 +35,13 @@ Pacotes de comportamento e recursos são opcionais. Para instalá-los em cada mu
 
 Confirme primeiro a entrada pela rede local. Para acesso pela internet, siga [DuckDNS, Cloudflare DNS e portas](acesso-remoto.md). Encaminhe **TCP e UDP da porta de jogo de cada instância** para o Home Assistant. Nunca encaminhe `19233–19237/TCP`.
 
+## 6. Configurar a voz por proximidade (opcional)
+
+1. Atualize MinecraftRCON Multi para 0.4.5 ou superior e MineDev Web para 0.1.7 ou superior. Confirme `online-mode=true` e o comando `/m:voz` no mundo.
+2. Publique o painel por HTTPS e siga o [guia completo da voz](../MineDevWeb/console/VOICE.md). Para redes distintas, instale e configure [MineChat TURN](../MineChatTurn/README.md), incluindo as portas de retransmissão.
+3. Instale [MineChat Android](../MineChat/README.md) ou [MineChat Desktop](../MineChatDesktop/README.md). Os binários publicados no servidor de JCasallecchio usam o domínio desse servidor. Para uma instalação particular, compile os clientes com o seu domínio HTTPS e publique os canais de atualização conforme os respectivos guias.
+4. No MineDev, abra **Chat por Voz** e utilize o botão flutuante para configurar o alcance de cada mundo. Vincule dois jogadores por código privado, teste ambos os sentidos e confirme a troca de mundo e o comportamento ao se afastar.
+
 ## Conferência final
 
 - As instâncias configuradas mostram servidor pronto e aceitam jogadores pela rede local.
@@ -42,6 +49,7 @@ Confirme primeiro a entrada pela rede local. Para acesso pela internet, siga [Du
 - O MineDev abre login, permite trocar de instância e exibe telemetria da instância correta.
 - Os dois caminhos privados de teste do Apache retornam 403; `.env` e `storage/` não são públicos.
 - Cada mapa mostra o snapshot publicado e/ou a camada da seed da **mesma** instância.
+- Se a voz estiver habilitada, o código privado, a conversa bidirecional, o alcance e os manifestos dos clientes foram verificados.
 - Se houver acesso externo, cada porta de jogo foi testada fora do Wi-Fi; HTTP 200 na porta TCP não comprova a conexão UDP do Minecraft.
 
 O mapa de terreno requer baixar o uNmINeD CLI do site oficial e executá-lo no Windows com acesso aos mundos por compartilhamento. Esse executável não pode ser redistribuído no repositório. O mapa de seed e todos os seus cálculos rodam no Home Assistant.
