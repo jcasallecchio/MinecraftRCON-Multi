@@ -15,11 +15,11 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("MineChat")]
 [assembly: AssemblyCompany("MineChat")]
 [assembly: AssemblyDescription("Chat de voz por proximidade")]
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.3.0")]
 
 internal static class Program {
-    internal const string Version = "1.0.2";
+    internal const string Version = "1.0.3";
     internal const string Root = "https://app.jose.casallecchio.nom.br/minedev/";
     internal static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MineChatDesktop");
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern bool SetDllDirectory(string path);
@@ -68,7 +68,7 @@ internal sealed class DesktopForm : Form {
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     public DesktopForm() {
         Text="MineChat Desktop"; Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        MinimumSize=new Size(680,490); Size=new Size(920,510); StartPosition=FormStartPosition.CenterScreen;
+        MinimumSize=new Size(680,490); Size=new Size(830,500); StartPosition=FormStartPosition.CenterScreen;
         web.Dock=DockStyle.Fill; Controls.Add(web);
         tray.Icon=Icon; tray.Text="MineChat Desktop"; tray.Visible=true;
         var menu=new ContextMenuStrip();
@@ -102,7 +102,7 @@ internal sealed class DesktopForm : Form {
                 core.WebMessageReceived+=(o,a)=>{if(!Allowed(a.Source))return;switch(a.TryGetWebMessageAsString()){case "ptt-on":ptt=true;break;case "ptt-off":ptt=false;break;case "updates":CheckUpdate(true);break;}};
                 core.Navigate(Program.Root+"voice_desktop.php?version="+Program.Version);
                 RegisterHotKey(Handle,Hotkey,0x4006,(uint)Keys.M);
-                keys.Start(); CheckUpdate(false);
+                keys.Start();
             } catch(Exception ex) {
                 if(MessageBox.Show("Não foi possível iniciar o WebView2. "+ex.Message+"\nAbrir a página de instalação da Microsoft?","MineChat",MessageBoxButtons.YesNo)==DialogResult.Yes)
                     Process.Start("https://developer.microsoft.com/microsoft-edge/webview2/");
@@ -121,14 +121,16 @@ internal sealed class DesktopForm : Form {
     sealed class Release {public string version{get;set;} public string sha256{get;set;} public string file{get;set;}}
     async void CheckUpdate(bool manual){
         if(checking)return; checking=true;
+        Send("update-status:Verificando atualizações…");
         try {
             using(var client=new WebClient()){
                 string root=Program.Root+"minechat-windows/";
                 client.CachePolicy=new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
-                var manifest=new JavaScriptSerializer().Deserialize<Release>(await client.DownloadStringTaskAsync(root+"version.json"));
-                if(new Version(manifest.version)<=new Version(Program.Version)){if(manual)MessageBox.Show("MineChat está atualizado.");return;}
+                var manifest=new JavaScriptSerializer().Deserialize<Release>(await client.DownloadStringTaskAsync(root+"version.json?t="+DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+                if(new Version(manifest.version)<=new Version(Program.Version)){Send("update-status:MineChat está atualizado.");return;}
                 if(manifest.file!="MineChat-"+manifest.version+".exe"||!System.Text.RegularExpressions.Regex.IsMatch(manifest.sha256,"^[a-fA-F0-9]{64}$"))throw new InvalidDataException("Manifesto inválido.");
-                if(MessageBox.Show("Atualização obrigatória para "+manifest.version+". Baixar e abrir agora?","MineChat",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+                if(!manual){Send("update-status:Atualização "+manifest.version+" disponível.");return;}
+                Send("update-status:Baixando atualização "+manifest.version+"…");
                 string target=Path.Combine(Program.Data,manifest.file);
                 string temp=target+".download";
                 await client.DownloadFileTaskAsync(root+manifest.file,temp);
@@ -141,10 +143,11 @@ internal sealed class DesktopForm : Form {
                 using(var reg=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",true)){
                     if(reg!=null && reg.GetValue("MineChatDesktop")!=null)reg.SetValue("MineChatDesktop","\""+target+"\"");
                 }
+                Send("update-status:Atualização verificada. Reiniciando…");
                 Process.Start(target,"--wait-for-exit "+Process.GetCurrentProcess().Id);
                 exiting=true; Close();
             }
-        } catch(Exception e){if(manual)MessageBox.Show("Falha na atualização: "+e.Message);}
+        } catch(Exception e){Send("update-status:Falha na atualização. "+e.Message);}
         finally{checking=false;}
     }
 }

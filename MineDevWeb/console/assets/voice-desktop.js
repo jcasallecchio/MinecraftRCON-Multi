@@ -39,6 +39,9 @@
   }
   el('speaker').onchange=()=> { connections.forEach(e=>{if(e.audio)setOutput(e.audio);}); };
   el('testSound').onclick=async()=>{
+    const button=el('testSound');
+    if(button.disabled)return;
+    button.disabled=true;button.classList.add('testing');
     const test = new AudioContext();
     const audio = new Audio();
     const dest=test.createMediaStreamDestination();
@@ -47,12 +50,13 @@
     osc.connect(volume).connect(dest); audio.srcObject=dest.stream;
     try { await test.resume(); await setOutput(audio); await audio.play(); osc.start(); osc.stop(test.currentTime+.45); }
     catch(e){status('Falha no teste de saída: '+e.message);}
-    setTimeout(()=>{audio.pause(); audio.srcObject=null;test.close();},850);
+    setTimeout(()=>{audio.pause(); audio.srcObject=null;test.close();button.disabled=false;button.classList.remove('testing');},850);
   };
   el('gain').oninput=()=>{gain=Number(el('gain').value); el('gainValue').textContent=gain.toFixed(1).replace('.',',')+'×'; connections.forEach(e=>volume(e,e.distance));};
   el('ptt').onchange=()=>{pressed=false;setMuted(muted);desktop?.postMessage(el('ptt').checked?'ptt-on':'ptt-off');};
-  desktop?.addEventListener('message',event=>{if(event.data==='mute'&&running)setMuted(!muted);if(event.data==='ptt-down'||event.data==='ptt-up'){pressed=event.data==='ptt-down';setMuted(muted);}});
-  el('updates').onclick=()=>desktop?.postMessage('updates');
+  desktop?.addEventListener('message',event=>{if(typeof event.data==='string'&&event.data.startsWith('update-status:')){el('updateNotice').textContent=event.data.slice(14);return;}if(event.data==='mute'&&running)setMuted(!muted);if(event.data==='ptt-down'||event.data==='ptt-up'){pressed=event.data==='ptt-down';setMuted(muted);}});
+  function requestUpdate(){el('updateNotice').textContent='Verificando atualizações…';desktop?.postMessage('updates');}
+  el('updates').onclick=requestUpdate;
 
   const status = text => { el('voiceStatus').textContent = text; };
   async function request(action, data = {}) {
@@ -199,7 +203,7 @@
       if (Number.isInteger(data.range) && data.range >= 10 && data.range <= 200) voiceRange = data.range; forced = !!data.muted;
       if (!available) {
         setMuted(muted); closeAll();
-        status('Aguardando a posição do jogador no Minecraft.');
+        status('');
       } else {
         setMuted(muted);
         const nearby = new Map(data.peers.map(p => [p.id, p]));
@@ -284,7 +288,7 @@
     if(!versionAllowed && running)await leave();
     el('workspace').hidden=!versionAllowed; el('updateGate').hidden=versionAllowed;
   }
-  el('updateNow').onclick=()=>desktop?.postMessage('updates');
+  el('updateNow').onclick=requestUpdate;
   verifyVersion(); setInterval(verifyVersion,30000);
   showDevice();
   el('voiceJoin').addEventListener('submit', async event => {
