@@ -45,8 +45,8 @@ body.authenticated .terminal-card.voice-settings {
   color:#c9dacd;
   border-bottom:1px solid #394b3e;
 }
-.voice-table th:nth-child(1) {width:12%}
-.voice-table th:nth-child(2) {width:14%}
+.voice-table th:nth-child(1) {width:11%}
+.voice-table th:nth-child(2) {width:13%}
 .voice-table th:nth-child(3) {width:8%}
 .voice-table th:nth-child(4) {width:9%}
 .voice-table th:nth-child(5) {width:7%}
@@ -55,7 +55,7 @@ body.authenticated .terminal-card.voice-settings {
 .voice-table th:nth-child(8) {width:7%}
 .voice-table th:nth-child(9) {width:7%}
 .voice-table th:nth-child(10) {width:6%}
-.voice-table th:nth-child(11) {width:6%}
+.voice-table th:nth-child(11) {width:8%;white-space:nowrap}
 .voice-platform {display:inline-flex;align-items:center;justify-content:center;color:#c1d6c6;vertical-align:middle}
 .voice-platform svg {width:21px;height:21px}
 .voice-platform.is-unknown {color:#849189}
