@@ -10,10 +10,10 @@ import org.webrtc.audio.JavaAudioDeviceModule
 import android.os.SystemClock
 
 data class Neighbor(val name:String,val distance:Double,val connected:Boolean=false):java.io.Serializable
-fun volumeAt(blocks:Double)=(1.0-blocks/40.0).coerceIn(0.0,1.0)
+fun volumeAt(blocks:Double,range:Int=40)=(1.0-blocks/range.coerceIn(10,200).toDouble()).coerceIn(0.0,1.0)
 const val DEFAULT_GAIN=2.5f
-fun playbackGain(blocks:Double, gain:Float, ignored:Boolean)=
-    if(ignored) 0.0 else volumeAt(blocks)*gain.coerceIn(0.5f,4f)
+fun playbackGain(blocks:Double, gain:Float, ignored:Boolean,range:Int=40)=
+    if(ignored) 0.0 else volumeAt(blocks,range)*gain.coerceIn(0.5f,4f)
 
 // All peer operations run on Main. WebRTC callbacks only enqueue work.
 class Radio(ctx:Context, private val scope:CoroutineScope, private val session:JSONObject,
@@ -30,6 +30,7 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
     var playback=DEFAULT_GAIN
         set(value){field=value;peers.values.forEach{it.gain()}}
     private var closed=false
+    private var voiceRange=40
     init {
         val list=session.getJSONArray("iceServers")
         for(i in 0 until list.length()){
@@ -119,7 +120,7 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
             }
         }
         fun drop(){ if(live()){peers.remove(id);pc.dispose();if(peers.isEmpty()) mic.setEnabled(false)} }
-        fun gain(){remote?.setVolume(playbackGain(person.distance,playback,person.name in ignored))}
+        fun gain(){remote?.setVolume(playbackGain(person.distance,playback,person.name in ignored,voiceRange))}
         fun observer(created:((SessionDescription)->Unit)?=null, applied:(()->Unit)?=null)=object:SdpObserver{
             override fun onCreateSuccess(s:SessionDescription){dispatch{created?.invoke(s)}}
             override fun onSetSuccess(){dispatch{applied?.invoke()}}
@@ -183,12 +184,13 @@ class Radio(ctx:Context, private val scope:CoroutineScope, private val session:J
     }
     fun silence(name:String){if(!ignored.add(name))ignored.remove(name); peers.values.forEach{it.gain()}}
     fun update(data:JSONObject):List<Neighbor>{
+        voiceRange=data.optInt("range",40).coerceIn(10,200)
         val near=mutableMapOf<String,Neighbor>()
         val list=data.getJSONArray("peers")
         if(data.getBoolean("available")) for(i in 0 until list.length()){
             val p=list.getJSONObject(i)
             val distance=p.getDouble("distance")
-            if(distance in 0.0..40.0)near[p.getString("id")]=Neighbor(p.getString("name"),distance)
+            if(distance in 0.0..voiceRange.toDouble())near[p.getString("id")]=Neighbor(p.getString("name"),distance)
         }
         peers.values.toList().forEach{link->
             val p=near[link.id]

@@ -134,7 +134,7 @@ class VoiceService:Service(){
                     publish(state.value.copy(profile=session.profile()))
                 }
                 val response=api.call("poll",JSONObject().put("speaking",level.value>0.025f && !state.value.muted)
-                    .put("quality",radio?.quality()))
+                    .put("quality",radio?.quality()).put("rangeAware",true))
                 val forced=response.optBoolean("muted")
                 val hasPeers=response.getJSONArray("peers").length()>0
                 val near=if(hasPeers){

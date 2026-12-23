@@ -3,6 +3,7 @@
   const el = id => document.getElementById(id);
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
   const connections = new Map();
+  let voiceRange = 40;
   let stream, self, iceServers = [], timer, running = false, muted = true, deaf = false, available = false;
   let audioContext;
   const status = text => { el('voiceStatus').textContent = text; };
@@ -34,7 +35,7 @@
     el('voiceMute').textContent = muted ? 'Ativar microfone' : 'Mutar microfone';
   }
   function volume(entry, distance) {
-    const level = deaf ? 0 : Math.max(0, 1 - distance / 40);
+    const level = deaf ? 0 : Math.max(0, 1 - distance / voiceRange);
     if (entry.gain) entry.gain.gain.value = level;
     if (entry.audio) entry.audio.volume = level;
   }
@@ -91,9 +92,10 @@
   async function poll() {
     if (!running) return;
     try {
-      const data = await request('poll');
+      const data = await request('poll', {rangeAware:true});
       if (!running) return;
       available = data.available;
+      if (Number.isInteger(data.range) && data.range >= 10 && data.range <= 200) voiceRange = data.range;
       if (!available) {
         setMuted(true); closeAll();
         status('Aguardando posição atual no Minecraft. Microfone mutado.');

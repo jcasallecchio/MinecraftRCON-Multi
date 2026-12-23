@@ -15,7 +15,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8') ?>">
   <title>MineDev · Voz</title>
   <link rel="stylesheet" href="assets/voice.css">
-  <script src="assets/voice.js" defer></script>
+  <script src="assets/voice.js?v=range1" defer></script>
 </head>
 <body>
   <main class="voice-card">

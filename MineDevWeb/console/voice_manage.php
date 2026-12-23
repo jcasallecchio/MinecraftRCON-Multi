@@ -11,8 +11,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 } elseif ($_SERVER['REQUEST_METHOD'] !== 'GET') json_response(['error'=>'Método inválido'], 405);
 session_write_close();
 try {
-    $rows = voice_state(static function (array &$state) use ($input): array {
-        if ($input) {
+    $result = voice_state(static function (array &$state) use ($input): array {
+        if (($input['action'] ?? '') === 'set_range') {
+            $instance = $input['instance'] ?? null;
+            $range = $input['range'] ?? null;
+            if (!is_string($instance) || bedrock_instance_config($instance) === null ||
+                !is_int($range) || $range < VOICE_RANGE_MIN || $range > VOICE_RANGE_MAX) {
+                throw new InvalidArgumentException('Informe um alcance entre 10 e 200 blocos para um mundo válido.');
+            }
+            $state['ranges'][$instance] = $range;
+        } elseif ($input) {
             $id = $input['id'] ?? '';
             if (!is_string($id) || !preg_match('/^[a-f0-9]{64}$/D', $id) || !isset($state['devices'][$id]))
                 throw new InvalidArgumentException('Vínculo inválido');
@@ -35,8 +43,13 @@ try {
                 'online'=>$active!==null,'muted'=>(bool)($device['muted'] ?? false),
                 'speaking'=>$active!==null && (int)($active['speakingUntil'] ?? 0)>time()];
         }
-        return $rows;
+        $worlds = [];
+        foreach (bedrock_instance_public_list() as $world) {
+            $worlds[] = $world + ['range' => voice_range($state, $world['id'])];
+        }
+        return ['devices' => $rows, 'worlds' => $worlds];
     });
+    $rows = $result['devices'];
     // Never hold the voice signaling lock while querying Bedrock.
     if (!$input) {
         foreach (bedrock_instance_public_list() as $world) {
@@ -67,6 +80,6 @@ try {
             }
         }
     }
-    json_response(['devices'=>$rows]);
+    json_response(['devices'=>$rows,'worlds'=>$result['worlds']]);
 } catch (InvalidArgumentException $e) { json_response(['error'=>$e->getMessage()], 400); }
 catch (Throwable $e) { json_response(['error'=>'Serviço indisponível'], 503); }

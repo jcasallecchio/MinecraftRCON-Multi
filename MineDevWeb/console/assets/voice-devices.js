@@ -4,6 +4,43 @@
   const status=document.getElementById('voiceAdminStatus');
   let busy=false, monitor=null, selected=null, generation=0, timer=null;
   const view=document.getElementById('view-voice');
+  const rangeForm=document.getElementById('voiceRangeForm');
+  const rangeWorld=document.getElementById('voiceRangeWorld');
+  const rangeValue=document.getElementById('voiceRangeValue');
+  const rangeSave=document.getElementById('voiceRangeSave');
+  const rangeStatus=document.getElementById('voiceRangeStatus');
+  let worlds=[], rangeDirty=false, rangeSaving=false;
+  function syncRange(){
+    const world=worlds.find(w=>w.id===rangeWorld.value);
+    if(!rangeDirty && world)rangeValue.value=world.range;
+    rangeSave.disabled=rangeSaving || !world || !rangeValue.validity.valid || Number(rangeValue.value)===world.range;
+  }
+  function renderRanges(values){
+    if(!Array.isArray(values))return;
+    const selected=rangeWorld.value;
+    worlds=values;
+    if(JSON.stringify(Array.from(rangeWorld.options).map(o=>[o.value,o.textContent]))!==JSON.stringify(worlds.map(w=>[w.id,w.name]))){
+      rangeWorld.replaceChildren(...worlds.map(w=>new Option(w.name,w.id)));
+      if(worlds.some(w=>w.id===selected))rangeWorld.value=selected;
+      else rangeDirty=false;
+    }
+    syncRange();
+  }
+  rangeWorld.onchange=()=>{rangeDirty=false;rangeStatus.textContent='';syncRange();};
+  rangeValue.oninput=()=>{rangeDirty=true;rangeStatus.textContent='';syncRange();};
+  rangeForm.onsubmit=async event=>{
+    event.preventDefault();
+    if(rangeSaving||!rangeValue.validity.valid)return;
+    rangeSaving=true;syncRange();
+    const instance=rangeWorld.value, range=Number(rangeValue.value);
+    try{
+      const result=await post('voice_manage.php',{action:'set_range',instance,range});
+      rangeDirty=false;
+      renderRanges(result.worlds);
+      rangeStatus.textContent='Alcance salvo.';
+    }catch(error){rangeStatus.textContent=error.message;}
+    finally{rangeSaving=false;syncRange();}
+  };
   const headings=['Gamertag','Mundo','Status Áudio','Presença','Último Acesso','Tempo de Sessão','Vinculado','Silenciar','Escutar','Desvincular'];
   const date=n=>{
     if(!n)return '—';
@@ -183,7 +220,8 @@
     try{
       const r=await fetch('voice_manage.php',{cache:'no-store'});
       if(!r.ok)throw new Error('Falha ao consultar jogadores.');
-      const {devices}=await r.json();
+      const {devices,worlds:rangeWorlds}=await r.json();
+      if(!rangeSaving)renderRanges(rangeWorlds);
       if(monitor&&!devices.some(d=>d.id===selected&&d.online&&d.present&&!d.muted))await stop();
       render(devices);
     }catch(e){status.textContent=e.message;}

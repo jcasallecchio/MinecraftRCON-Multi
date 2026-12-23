@@ -144,6 +144,25 @@ def test():
                 cache.write_text(json.dumps(snapshot))
                 assert call('poll')['peers']==[]
                 call('signal',400,target='neighbor',signal={'type':'ice'})
+            assert call('poll',rangeAware=True)['range']==40
+            configured=admin_post('voice_manage.php',action='set_range',instance='main',range=100)
+            assert {w['id']:w['range'] for w in configured['worlds']}=={'main':100,'second':40}
+            for invalid in (9,201,40.5,"80"):
+                try:
+                    admin_post('voice_manage.php',action='set_range',instance='main',range=invalid)
+                    raise AssertionError('Invalid range accepted')
+                except HTTPError as error:
+                    assert error.code==400
+            snapshot['players'][1]['position']=position(80)
+            cache.write_text(json.dumps(snapshot))
+            data=call('poll',rangeAware=True)
+            assert data['range']==100 and data['peers'][0]['distance']==80
+            assert call('poll')['peers'][0]['distance']==32
+            snapshot['players'][1]['position']=position(101)
+            cache.write_text(json.dumps(snapshot))
+            assert call('poll',rangeAware=True)['peers']==[]
+            call('signal',400,target='neighbor',signal={'type':'ice'})
+            admin_post('voice_manage.php',action='set_range',instance='main',range=40)
             with (root/'.env').open('a') as f:
                 f.write('VOICE_TURN_URL=turn:voice.example:3479?transport=tcp\n')
             assert call('poll',409)['expired']

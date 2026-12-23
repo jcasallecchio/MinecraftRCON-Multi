@@ -3,6 +3,7 @@
   const el = id => document.getElementById(id);
   const csrf = document.querySelector('meta[name="csrf-token"]').content;
   const connections = new Map();
+  let voiceRange = 40;
   let capture, stream, captureSource, self, iceServers = [], timer, running = false, muted = true, deaf = false, available = false;
   let audioContext, analyser, forced = false, gain = 2.5, pressed = false, peak = 0;
   const desktop = window.chrome?.webview;
@@ -88,7 +89,7 @@
     button.title = forced ? 'Silenciado pela administração' : muted ? 'Microfone silenciado' : !available ? 'Aguardando posição no Minecraft' : el('ptt').checked && !pressed ? 'Pressione F8 para falar' : 'Microfone ativo';
   }
   function volume(entry, distance) {
-    const level = deaf ? 0 : gain * Math.max(0, 1 - distance / 40);
+    const level = deaf ? 0 : gain * Math.max(0, 1 - distance / voiceRange);
     if (entry.gain) entry.gain.gain.value = level;
     if (entry.audio) entry.audio.volume = entry.gain && !el('directPlayback').checked ? 1 : Math.min(1, level);
   }
@@ -192,9 +193,10 @@
       sampleMic();
       const quality=await measureTransport();
       if(!running)return;
-      const data = await request('poll', {speaking: peak > 0.025 && !!stream?.getAudioTracks()[0]?.enabled,quality});
+      const data = await request('poll', {speaking: peak > 0.025 && !!stream?.getAudioTracks()[0]?.enabled,quality,rangeAware:true});
       if (!running) return;
-      available = data.available; forced = !!data.muted;
+      available = data.available;
+      if (Number.isInteger(data.range) && data.range >= 10 && data.range <= 200) voiceRange = data.range; forced = !!data.muted;
       if (!available) {
         setMuted(muted); closeAll();
         status('Aguardando a posição do jogador no Minecraft.');

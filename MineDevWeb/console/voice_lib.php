@@ -10,7 +10,7 @@ function voice_state(callable $callback): mixed
     try {
         $state = is_file($path) ? json_decode((string)file_get_contents($path), true) : [];
         if (!is_array($state)) throw new RuntimeException('Invalid voice storage');
-        $state += ['invites' => [], 'peers' => [], 'signals' => [], 'attempts' => [], 'links' => [], 'devices' => [], 'monitors' => []];
+        $state += ['invites' => [], 'peers' => [], 'signals' => [], 'attempts' => [], 'links' => [], 'devices' => [], 'monitors' => [], 'ranges' => []];
         $now = time();
         foreach ($state['invites'] as $id => $item) if ($item['expires'] < $now) unset($state['invites'][$id]);
         foreach ($state['links'] as $id => $item) if ($item['expires'] < $now) unset($state['links'][$id]);
@@ -29,6 +29,17 @@ function voice_state(callable $callback): mixed
         flock($lock, LOCK_UN);
         fclose($lock);
     }
+}
+
+const VOICE_RANGE_DEFAULT = 40;
+const VOICE_RANGE_MIN = 10;
+const VOICE_RANGE_MAX = 200;
+
+function voice_range(array $state, string $instance): int
+{
+    $range = $state['ranges'][$instance] ?? VOICE_RANGE_DEFAULT;
+    return is_int($range) && $range >= VOICE_RANGE_MIN && $range <= VOICE_RANGE_MAX
+        ? $range : VOICE_RANGE_DEFAULT;
 }
 
 function voice_position(array $snapshot, string $name): ?array

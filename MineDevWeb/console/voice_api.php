@@ -169,11 +169,17 @@ try {
         $forcedMute = $device !== null && !empty($state['devices'][$device]['muted']);
         if ($device !== null && !empty($input['speaking']) && !$forcedMute)
             $state['peers'][$peer]['speakingUntil'] = time() + 5;
+        $range = voice_range($state, $instance);
+        $rangeAware = ($input['rangeAware'] ?? false) === true;
         $near = [];
         foreach ($state['peers'] as $id => $other) {
             if ($id === $peer || $other['instance'] !== $instance) continue;
             $distance = voice_distance($position, voice_position($snapshot, $other['name']));
-            if ($distance !== null && $distance <= 40) $near[$id] = ['id' => $id, 'name' => $other['name'], 'distance' => round($distance, 1)];
+            if ($distance !== null && $distance <= $range) {
+                // Legacy clients attenuate over 40 blocks. Scale for those clients only.
+                $clientDistance = $rangeAware ? $distance : $distance * VOICE_RANGE_DEFAULT / $range;
+                $near[$id] = ['id' => $id, 'name' => $other['name'], 'distance' => round($clientDistance, 1)];
+            }
         }
         foreach ($state['monitors'] as $id => $monitor) {
             if ($monitor['target'] === $peer)
@@ -203,7 +209,7 @@ try {
             if (isset($near[$item['from']])) $signals[] = ['from' => $item['from'], 'signal' => $item['signal']];
             unset($state['signals'][$key]);
         }
-        return ['available' => true, 'peers' => array_values($near), 'signals' => $signals, 'muted' => $forcedMute];
+        return ['available' => true, 'peers' => array_values($near), 'signals' => $signals, 'muted' => $forcedMute, 'range' => $range];
     });
     json_response($result, isset($result['error']) ? 400 : 200);
 } catch (Throwable $error) {

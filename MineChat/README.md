@@ -64,3 +64,7 @@ adb install -r build/outputs/apk/debug/MineChat-debug.apk
 O teste de integração usa Python 3 e PHP 8.2 com cURL. Ele inicia servidores temporários apenas em loopback e descarta os dados ao sair. O APK de depuração usa a chave local de desenvolvimento. Para distribuir uma versão definitiva, mantenha uma chave de assinatura de produção fora do repositório. Uma mudança de assinatura exige reinstalação e novo vínculo.
 
 Para validar a conversa, vincule dois aparelhos a Gamertags distintas. Entre no mesmo mundo, aproxime os jogadores, teste os dois sentidos, silencie um deles e afaste-os além de 40 blocos. Repita com um dos aparelhos no 5G. Verifique também o comportamento ao alternar para o jogo, mudar de dimensão, perder a rede e encerrar a voz pela notificação.
+
+## Versão 1.0.1
+
+Aplica o alcance de voz definido para cada mundo na administração do MineDev e exibe a distância real em blocos.

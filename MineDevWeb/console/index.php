@@ -23,7 +23,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="stylesheet" href="assets/app.css?v=35">
-  <link rel="stylesheet" href="assets/voice-admin.css?v=3">
+  <link rel="stylesheet" href="assets/voice-admin.css?v=4">
 </head>
 <body class="<?= $isAuthenticated ? 'authenticated' : 'guest' ?>">
   <div class="ambient ambient-one"></div>
@@ -183,9 +183,15 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
 
         <section class="view" id="view-voice" data-view="voice">
           <article class="terminal-card voice-settings">
+            <form id="voiceRangeForm" class="voice-range-form">
+              <label>Mundo<select id="voiceRangeWorld" required></select></label>
+              <label>Alcance de voz (blocos)<input id="voiceRangeValue" type="number" min="10" max="200" step="1" value="40" required></label>
+              <button type="submit" class="button secondary" id="voiceRangeSave" disabled>Salvar alcance</button>
+              <span id="voiceRangeStatus" role="status" aria-live="polite"></span>
+            </form>
             <p id="voiceAdminStatus" role="status" aria-live="polite"></p>
             <div id="voiceDevices"></div>
-            <script src="assets/voice-devices.js?v=3" defer></script>
+            <script src="assets/voice-devices.js?v=4" defer></script>
           </article>
         </section>
         <footer class="page-footer"><span>MINEDEV <b>·</b> CONTROLE LOCAL DO SERVIDOR</span><span>BEDROCK API <b>V1</b></span></footer>
