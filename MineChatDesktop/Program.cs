@@ -15,11 +15,11 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("MineChat")]
 [assembly: AssemblyCompany("MineChat")]
 [assembly: AssemblyDescription("Chat de voz por proximidade")]
-[assembly: AssemblyVersion("1.0.3.0")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
+[assembly: AssemblyFileVersion("1.0.4.0")]
 
 internal static class Program {
-    internal const string Version = "1.0.3";
+    internal const string Version = "1.0.4";
     internal const string Root = "https://app.jose.casallecchio.nom.br/minedev/";
     internal static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MineChatDesktop");
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern bool SetDllDirectory(string path);

@@ -34,3 +34,7 @@ A reprodução direta do Windows permanece ativa. O controle de volume é limita
 ## Versão 1.0.3
 
 A janela padrão tem 830 × 500 pixels. As mensagens de verificação e download de atualização aparecem no rodapé, junto ao botão de atualização. O microfone e a saída usam verde quando ativos e vermelho quando inativos.
+
+## Versão 1.0.4
+
+O rodapé mostra as mensagens temporárias de atualização com transição suave. A verificação também compara a revisão da interface, informada no meta campo interface-revision de voice_desktop.php e no manifesto de publicação. Para publicar apenas alterações web, incremente essa revisão e o sufixo de cache dos assets; execute publish.ps1 com -ConsoleDirectory apontando para o MineDev publicado. Para uma nova versão do executável, atualize Program.Version e as versões dos assemblies, compile e informe também -Exe. O script publica o manifesto depois dos arquivos para que os clientes possam detectar alterações.

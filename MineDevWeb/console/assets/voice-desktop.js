@@ -69,8 +69,47 @@
     const label=transport.hidden?'Mostrar diagnóstico de áudio':'Ocultar diagnóstico de áudio';
     debug.title=label; debug.setAttribute('aria-label',label);
   };
-  desktop?.addEventListener('message',event=>{if(typeof event.data==='string'&&event.data.startsWith('update-status:')){el('updateNotice').textContent=event.data.slice(14);return;}if(event.data==='mute'&&running)setMuted(!muted);if(event.data==='ptt-down'||event.data==='ptt-up'){pressed=event.data==='ptt-down';setMuted(muted);}});
-  function requestUpdate(){el('updateNotice').textContent='Verificando atualizações…';desktop?.postMessage('updates');}
+  desktop?.addEventListener('message',event=>{if(typeof event.data==='string'&&event.data.startsWith('update-status:')){const message=event.data.slice(14);showUpdateNotice(message,/^(Verificando|Baixando|Atualização verificada)/.test(message));return;}if(event.data==='mute'&&running)setMuted(!muted);if(event.data==='ptt-down'||event.data==='ptt-up'){pressed=event.data==='ptt-down';setMuted(muted);}});
+  let noticeTimer, noticeClearTimer, updateChecking=false, pendingRevision=null;
+  function showUpdateNotice(message, persistent=false){
+    const notice=el('updateNotice');
+    clearTimeout(noticeTimer);clearTimeout(noticeClearTimer);
+    notice.textContent=message;
+    notice.classList.add('is-visible');
+    if(!persistent){
+      noticeTimer=setTimeout(()=>{
+        notice.classList.remove('is-visible');
+        noticeClearTimer=setTimeout(()=>{notice.textContent='';},350);
+      },4000);
+    }
+  }
+  async function readUpdateManifest(){
+    const res=await fetch('minechat-windows/version.json?t='+Date.now(),{cache:'no-store'});
+    if(!res.ok)throw new Error('Manifesto indisponível');
+    const manifest=await res.json();
+    if(!/^\d+\.\d+\.\d+$/.test(manifest.version))throw new Error('Manifesto inválido');
+    return manifest;
+  }
+  async function requestUpdate(){
+    if(updateChecking)return;
+    updateChecking=true;
+    showUpdateNotice('Verificando atualizações…',true);
+    try{
+      const manifest=await readUpdateManifest();
+      if(older(currentVersion,manifest.version)){
+        desktop?.postMessage('updates');
+      }else if(Number(manifest.interfaceRevision||0)>interfaceRevision){
+        showUpdateNotice('Atualizando interface…',true);
+        if(running)await leave();
+        sessionStorage.setItem('minechat-interface-updated',String(manifest.interfaceRevision));
+        location.reload();
+      }else{
+        showUpdateNotice('MineChat está atualizado.');
+        el('updates').dataset.available='false';
+      }
+    }catch(_){showUpdateNotice('Não foi possível verificar atualizações.');}
+    finally{updateChecking=false;}
+  }
   el('updates').onclick=requestUpdate;
 
   const status = text => { el('voiceStatus').textContent = text; };
@@ -266,15 +305,19 @@
   };
   let versionAllowed = false;
   const currentVersion = new URLSearchParams(location.search).get('version') || '1.0.0';
+  const interfaceRevision = Number(document.querySelector('meta[name="interface-revision"]').content);
   function versionParts(v) { return v.split('.').map(Number); }
   function older(a,b) { const x=versionParts(a),y=versionParts(b); for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);} return false; }
   async function verifyVersion() {
     try {
-      const res=await fetch('minechat-windows/version.json?t='+Date.now(),{cache:'no-store'});
-      if(!res.ok)throw new Error();
-      const manifest=await res.json();
-      if(!/^\d+\.\d+\.\d+$/.test(manifest.version))throw new Error();
+      const manifest=await readUpdateManifest();
       versionAllowed=!older(currentVersion,manifest.version);
+      const newerInterface=Number(manifest.interfaceRevision||0)>interfaceRevision;
+      el('updates').dataset.available=String(!versionAllowed||newerInterface);
+      if(versionAllowed&&newerInterface&&pendingRevision!==manifest.interfaceRevision&&!updateChecking){
+        pendingRevision=manifest.interfaceRevision;
+        showUpdateNotice('Nova interface disponível.');
+      }
       el('updateMessage').textContent='Versão desatualizada. Instale o MineChat '+manifest.version+' para continuar.';
     } catch (_) {
       versionAllowed=false; el('updateMessage').textContent='Não foi possível verificar a versão. Tente novamente.';
@@ -283,6 +326,10 @@
     el('workspace').hidden=!versionAllowed; el('updateGate').hidden=versionAllowed;
   }
   el('updateNow').onclick=requestUpdate;
+  if(sessionStorage.getItem('minechat-interface-updated')===String(interfaceRevision)){
+    sessionStorage.removeItem('minechat-interface-updated');
+    showUpdateNotice('Interface atualizada.');
+  }
   verifyVersion(); setInterval(verifyVersion,30000);
   showDevice();
   el('voiceJoin').addEventListener('submit', async event => {
