@@ -5,7 +5,7 @@
   const connections = new Map();
   let voiceRange = 40;
   let capture, stream, captureSource, self, iceServers = [], timer, running = false, muted = true, deaf = false, available = false;
-  let audioContext, analyser, forced = false, gain = 2.5, pressed = false, peak = 0;
+  let audioContext, analyser, forced = false, gain = 2.5, pressed = false, peak = 0, pttEnabled = false;
   const desktop = window.chrome?.webview;
   const canvas = el('wave'), ctx = canvas.getContext('2d');
   function sampleMic() {
@@ -53,7 +53,22 @@
     setTimeout(()=>{audio.pause(); audio.srcObject=null;test.close();button.disabled=false;button.classList.remove('testing');},850);
   };
   el('gain').oninput=()=>{gain=Number(el('gain').value); el('gainValue').textContent=gain.toFixed(1).replace('.',',')+'×'; connections.forEach(e=>volume(e,e.distance));};
-  el('ptt').onchange=()=>{pressed=false;setMuted(muted);desktop?.postMessage(el('ptt').checked?'ptt-on':'ptt-off');};
+  el('ptt').onclick=()=>{
+    pttEnabled=!pttEnabled; pressed=false;
+    const button=el('ptt');
+    button.dataset.state=pttEnabled?'on':'off';
+    button.setAttribute('aria-pressed',String(pttEnabled));
+    button.title=pttEnabled?'Push-to-talk ativo. Segure F8 para falar.':'Ativar Push-to-talk';
+    desktop?.postMessage(pttEnabled?'ptt-on':'ptt-off');
+    setMuted(muted);
+  };
+  el('debugToggle').onclick=()=>{
+    const debug=el('debugToggle'), transport=el('audioTransport');
+    transport.hidden=!transport.hidden;
+    debug.setAttribute('aria-pressed',String(!transport.hidden));
+    const label=transport.hidden?'Mostrar diagnóstico de áudio':'Ocultar diagnóstico de áudio';
+    debug.title=label; debug.setAttribute('aria-label',label);
+  };
   desktop?.addEventListener('message',event=>{if(typeof event.data==='string'&&event.data.startsWith('update-status:')){el('updateNotice').textContent=event.data.slice(14);return;}if(event.data==='mute'&&running)setMuted(!muted);if(event.data==='ptt-down'||event.data==='ptt-up'){pressed=event.data==='ptt-down';setMuted(muted);}});
   function requestUpdate(){el('updateNotice').textContent='Verificando atualizações…';desktop?.postMessage('updates');}
   el('updates').onclick=requestUpdate;
@@ -76,32 +91,29 @@
     entry.pc.onicecandidate = null;
     entry.pc.onconnectionstatechange = null;
     entry.pc.close();
-    if (entry.source) entry.source.disconnect();
-    if (entry.gain) entry.gain.disconnect();
     if (entry.audio) { entry.audio.pause(); entry.audio.srcObject=null; entry.audio.remove(); }
   }
   function closeAll() { [...connections.keys()].forEach(closePeer); }
   function setMuted(value) {
     muted = value;
-    if (stream) stream.getAudioTracks().forEach(track => { track.enabled = !muted && available && !forced && (!el('ptt').checked || pressed); });
+    if (stream) stream.getAudioTracks().forEach(track => { track.enabled = !muted && available && !forced && (!pttEnabled || pressed); });
     const button = el('voiceMute');
     const transmitting = !!stream?.getAudioTracks()[0]?.enabled;
     button.disabled = forced;
     button.dataset.state = forced || muted ? 'off' : transmitting ? 'on' : 'waiting';
     button.setAttribute('aria-pressed', String(!muted && !forced));
     button.textContent = forced ? 'Microfone bloqueado' : muted ? 'Ativar microfone' : 'Silenciar microfone';
-    button.title = forced ? 'Silenciado pela administração' : muted ? 'Microfone silenciado' : !available ? 'Aguardando posição no Minecraft' : el('ptt').checked && !pressed ? 'Pressione F8 para falar' : 'Microfone ativo';
+    button.title = forced ? 'Silenciado pela administração' : muted ? 'Microfone silenciado' : !available ? 'Aguardando posição no Minecraft' : pttEnabled && !pressed ? 'Pressione F8 para falar' : 'Microfone ativo';
   }
   function volume(entry, distance) {
     const level = deaf ? 0 : gain * Math.max(0, 1 - distance / voiceRange);
-    if (entry.gain) entry.gain.gain.value = level;
-    if (entry.audio) entry.audio.volume = entry.gain && !el('directPlayback').checked ? 1 : Math.min(1, level);
+    if (entry.audio) entry.audio.volume = Math.min(1, level);
   }
   async function signal(id, value) { await request('signal', {target: id, signal: value}); }
   function makePeer(id, distance) {
     if (connections.has(id)) return connections.get(id);
     const pc = new RTCPeerConnection({iceServers});
-    const entry = {pc, pending: [], distance, audio: null, source: null, gain: null, rxEnergy:0, rxDuration:0};
+    const entry = {pc, pending: [], distance, audio: null, rxEnergy:0, rxDuration:0};
     connections.set(id, entry);
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
     pc.onicecandidate = event => {
@@ -118,20 +130,7 @@
       try {
         await setOutput(audio);
         await audio.play();
-        if (audioContext && audioContext.state === 'running' && !el('directPlayback').checked) {
-          entry.source = audioContext.createMediaStreamSource(entry.remote);
-          entry.gain = audioContext.createGain();
-          entry.destination = audioContext.createMediaStreamDestination();
-          entry.source.connect(entry.gain).connect(entry.destination);
-          volume(entry, entry.distance);
-          audio.srcObject = entry.destination.stream;
-          try { await audio.play(); }
-          catch (_) {
-            entry.source.disconnect(); entry.gain.disconnect(); entry.gain=null;
-            volume(entry, entry.distance);
-            audio.srcObject=entry.remote; await audio.play();
-          }
-        }
+
         volume(entry, entry.distance);
       } catch (error) { status('Falha na reprodução: '+error.message); }
     };
@@ -160,12 +159,6 @@
       await signal(id, {type: 'answer', sdp: pc.localDescription.sdp});
     }
   }
-  el('directPlayback').onchange=async()=>{
-    // Rebuild audio peers through the normal signaling flow so each uses the chosen output path.
-    if(!running)return;
-    await leave();
-    el('voiceJoin').requestSubmit();
-  };
   async function measureTransport() {
     let rxPackets=0, txPackets=0, rxLevel=0, txLevel=0, connected=0;
     for(const entry of connections.values()){
@@ -244,6 +237,7 @@
     if (capture) capture.getTracks().forEach(track => track.stop());
     if(captureSource) captureSource.disconnect();
     capture = null; captureSource = null; stream = null; self = null; analyser = null; peak=0; el('mic').disabled=false;
+    el('audioTransport').textContent='Envio 0 · Recepção 0 · Nível recebido 0%';
     if (audioContext) { await audioContext.close().catch(() => {}); audioContext = null; }
     if (notify) await request('leave').catch(() => {});
     el('voiceControls').hidden = true; el('voiceJoin').hidden = false;

@@ -29,7 +29,7 @@ O cliente verifica o manifesto ao abrir e a cada 30 segundos. Se uma versão sup
 
 A waveform mede a captura local enquanto a faixa de transmissão permanece subordinada à presença no Minecraft, ao silenciamento administrativo e ao Push-to-Talk. A janela mantém os controles em duas colunas com ações compactas. O encerramento libera a captura e a faixa de envio.
 
-A reprodução direta do Windows é o padrão quando há incompatibilidade com a cadeia Web Audio. O controle de volume nessa modalidade é limitado à saída do Windows. Desmarque Reprodução direta para usar a amplificação Web Audio. A interface exibe contadores cumulativos RTP e o nível recebido para diagnóstico, sem armazenar o áudio.
+A reprodução direta do Windows permanece ativa. O controle de volume é limitado à saída do Windows. Use o botão de diagnóstico no rodapé para exibir ou ocultar os contadores cumulativos RTP e o nível recebido, sem armazenar áudio. Push-to-talk é alternado pelo botão Push-to-talk (F8).
 
 ## Versão 1.0.3
 
