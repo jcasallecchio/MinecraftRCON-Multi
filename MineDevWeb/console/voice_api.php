@@ -146,6 +146,12 @@ try {
                     if (is_int($ms) && $ms >= 0 && $ms <= 60000)
                         $state['peers'][$peer]['quality'][$field] = $ms;
                 }
+                foreach (['rxPackets','txPackets','rxLevel','txLevel','connected'] as $field) {
+                    $value=$quality[$field] ?? null;
+                    $max= in_array($field,['rxLevel','txLevel'],true) ? 1000 : ($field==='connected' ? 100 : 2147483647);
+                    if (is_int($value) && $value >= 0 && $value <= $max)
+                        $state['peers'][$peer]['quality'][$field]=$value;
+                }
                 if (is_bool($quality['relay'] ?? null))
                     $state['peers'][$peer]['quality']['relay'] = $quality['relay'];
             }

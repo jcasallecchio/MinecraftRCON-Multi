@@ -30,3 +30,5 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:8px;col
 #voiceStatus{order:2}
 #updateGate{display:flex;justify-content:center;align-items:center;flex-direction:column;gap:15px}#updateGate p{font-size:16px;color:#d9efc2;text-align:center}
 @media(max-width:690px){header{min-height:82px;padding:14px 18px}#workspace,#updateGate{padding:14px 18px}.devices,#voiceControls{grid-template-columns:1fr}.voice-options{border-left:none;padding-left:0}.actions{justify-content:flex-start}footer{padding:8px 18px}}
+
+.audio-checks{display:flex;flex-wrap:wrap;gap:3px 14px}#audioTransport{color:#91a495;letter-spacing:0;font:11px system-ui,sans-serif}

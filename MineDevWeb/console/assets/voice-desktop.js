@@ -85,13 +85,13 @@
   function volume(entry, distance) {
     const level = deaf ? 0 : gain * Math.max(0, 1 - distance / 40);
     if (entry.gain) entry.gain.gain.value = level;
-    if (entry.audio) entry.audio.volume = entry.gain ? 1 : Math.min(1, level);
+    if (entry.audio) entry.audio.volume = entry.gain && !el('directPlayback').checked ? 1 : Math.min(1, level);
   }
   async function signal(id, value) { await request('signal', {target: id, signal: value}); }
   function makePeer(id, distance) {
     if (connections.has(id)) return connections.get(id);
     const pc = new RTCPeerConnection({iceServers});
-    const entry = {pc, pending: [], distance, audio: null, source: null, gain: null};
+    const entry = {pc, pending: [], distance, audio: null, source: null, gain: null, rxEnergy:0, rxDuration:0};
     connections.set(id, entry);
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
     pc.onicecandidate = event => {
@@ -108,7 +108,7 @@
       try {
         await setOutput(audio);
         await audio.play();
-        if (audioContext && audioContext.state === 'running') {
+        if (audioContext && audioContext.state === 'running' && !el('directPlayback').checked) {
           entry.source = audioContext.createMediaStreamSource(entry.remote);
           entry.gain = audioContext.createGain();
           entry.destination = audioContext.createMediaStreamDestination();
@@ -150,11 +150,44 @@
       await signal(id, {type: 'answer', sdp: pc.localDescription.sdp});
     }
   }
+  el('directPlayback').onchange=async()=>{
+    // Rebuild audio peers through the normal signaling flow so each uses the chosen output path.
+    if(!running)return;
+    await leave();
+    el('voiceJoin').requestSubmit();
+  };
+  async function measureTransport() {
+    let rxPackets=0, txPackets=0, rxLevel=0, txLevel=0, connected=0;
+    for(const entry of connections.values()){
+      if(entry.pc.connectionState==='connected')connected++;
+      try {
+        const report=await entry.pc.getStats();
+        report.forEach(stat=>{
+          if(stat.type==='inbound-rtp' && (stat.kind==='audio'||stat.mediaType==='audio')){
+            rxPackets+=stat.packetsReceived||0;
+            const energy=stat.totalAudioEnergy, duration=stat.totalSamplesDuration;
+            if(Number.isFinite(energy)&&Number.isFinite(duration)&&duration>entry.rxDuration){
+              rxLevel=Math.max(rxLevel,Math.sqrt(Math.max(0,energy-entry.rxEnergy)/(duration-entry.rxDuration)));
+            }
+            if(Number.isFinite(energy)&&Number.isFinite(duration)){entry.rxEnergy=energy;entry.rxDuration=duration;}
+            rxLevel=Math.max(rxLevel,stat.audioLevel||0);
+          }
+          if(stat.type==='outbound-rtp' && (stat.kind==='audio'||stat.mediaType==='audio'))txPackets+=stat.packetsSent||0;
+          if(stat.type==='media-source' && stat.kind==='audio')txLevel=Math.max(txLevel,stat.audioLevel||0);
+        });
+      }catch(_){}
+    }
+    const result={rxPackets,txPackets,rxLevel:Math.min(1000,Math.round(rxLevel*1000)),txLevel:Math.min(1000,Math.round((stream?.getAudioTracks()[0]?.enabled ? Math.max(txLevel,peak) : 0)*1000)),connected};
+    el('audioTransport').textContent='Envio '+txPackets+' · Recepção '+rxPackets+' · Nível recebido '+Math.round(result.rxLevel/10)+'%';
+    return result;
+  }
   async function poll() {
     if (!running) return;
     try {
       sampleMic();
-      const data = await request('poll', {speaking: peak > 0.025 && !!stream?.getAudioTracks()[0]?.enabled});
+      const quality=await measureTransport();
+      if(!running)return;
+      const data = await request('poll', {speaking: peak > 0.025 && !!stream?.getAudioTracks()[0]?.enabled,quality});
       if (!running) return;
       available = data.available; forced = !!data.muted;
       if (!available) {
