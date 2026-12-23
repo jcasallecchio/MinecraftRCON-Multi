@@ -9,6 +9,15 @@
   const rangeValue=document.getElementById('voiceRangeValue');
   const rangeSave=document.getElementById('voiceRangeSave');
   const rangeStatus=document.getElementById('voiceRangeStatus');
+  const rangeDialog=document.getElementById('voiceRangeDialog');
+  const rangeOpen=document.getElementById('voiceRangeOpen');
+  rangeOpen.onclick=()=>{rangeDialog.showModal();refresh(true);};
+  document.getElementById('voiceRangeClose').onclick=()=>rangeDialog.close();
+  rangeDialog.addEventListener('click',event=>{
+    if(event.target!==rangeDialog)return;
+    const box=rangeDialog.getBoundingClientRect();
+    if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)rangeDialog.close();
+  });
   let worlds=[], rangeDirty=false, rangeSaving=false;
   function syncRange(){
     const world=worlds.find(w=>w.id===rangeWorld.value);
@@ -41,7 +50,7 @@
     }catch(error){rangeStatus.textContent=error.message;}
     finally{rangeSaving=false;syncRange();}
   };
-  const headings=['Gamertag','Mundo','Status Áudio','Presença','Último Acesso','Tempo de Sessão','Vinculado','Silenciar','Escutar','Desvincular'];
+  const headings=['Gamertag','Mundo','Plataforma','Status Áudio','Presença','Último Acesso','Tempo de Sessão','Vinculado','Silenciar','Escutar','Desvincular'];
   const date=n=>{
     if(!n)return '—';
     const dt=new Date(n*1000);
@@ -53,6 +62,8 @@
     return (m>=60?Math.floor(m/60)+'h':'')+(m%60)+'min';
   };
   const paths={
+    mobile:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4M11 19h2"/>',
+    desktop:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8"/>',
     mute:'<path fill="currentColor" stroke="none" d="M2 8h4l6-5v6l-8 7H2zM7 17l5-5v9z"/><path d="M4 21 21 4M16 10q2 3-1 6m4-9q5 6-1 12"/>',
     unmute:'<path fill="currentColor" stroke="none" d="M2 8h4l6-5v18l-6-5H2z"/><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/>',
     listen:'<path d="M21 3c-5 0-6 3-6 6l-2 4h3v3c0 2 2 2 4 2v3M9 6q6 6 0 12M6 9q3 3 0 6M3 12h.1"/>',
@@ -199,7 +210,11 @@
           await post('voice_manage.php',{action:'unlink',id:d.id});await refresh(true);
         },!linked)
       ];
-      const cells=[d.name,d.world||d.instance,waveform(d),presence,date(d.lastAccess),
+      const platform = d.platform === 'mobile' || d.platform === 'desktop' ? d.platform : null;
+      const platformIcon = platform ? indicator(platform === 'mobile' ? 'Mobile' : 'Desktop','voice-platform') : indicator('Plataforma não identificada','voice-platform is-unknown');
+      if(platform)platformIcon.append(icon(platform));
+      else platformIcon.textContent='—';
+      const cells=[d.name,d.world||d.instance,platformIcon,waveform(d),presence,date(d.lastAccess),
         d.online?duration(d.started||d.lastAccess):'—',check,...controls];
       cells.forEach((value,i)=>{
         const cell=element('td');cell.dataset.label=headings[i];cell.append(value);
@@ -229,7 +244,7 @@
   }
   function onTab(){
     if(view.classList.contains('active'))refresh(true);
-    else if(monitor||selected)stop();
+    else {if(rangeDialog.open)rangeDialog.close();if(monitor||selected)stop();}
   }
   new MutationObserver(onTab).observe(view,{attributes:true,attributeFilter:['class']});
   setInterval(()=>{if(!document.hidden&&view.classList.contains('active'))refresh();},2500);

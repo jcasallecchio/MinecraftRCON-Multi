@@ -33,3 +33,5 @@ Se houver conflito com outro comando voz, use /m:voz.
 
 Na aba Chat por Voz do MineDev, selecione o mundo, informe o alcance em blocos (10 a 200) e clique em Salvar alcance. O valor padrão é 40 e fica salvo por instância no estado privado do serviço de voz. A alteração entra em vigor na próxima consulta das sessões, sem reiniciar o Bedrock. Jogadores de dimensões diferentes permanecem separados. O volume diminui linearmente até zero no limite configurado.
 Os clientes atualizados recebem a distância real e o alcance configurado. Clientes antigos recebem a distância proporcional ao alcance original de 40 blocos, preservando o comportamento de áudio durante a atualização. Atualize o MineChat Android para exibir a distância real.
+
+O botão circular flutuante na aba Chat por Voz abre o formulário de alcance. A coluna Plataforma identifica Mobile ou Desktop pela classe do dispositivo que usa a API de voz e guarda apenas essa classificação. Vínculos antigos ainda sem identificação são atualizados na próxima comunicação do aplicativo.

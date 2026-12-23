@@ -4,6 +4,14 @@ declare(strict_types=1);
 const VOICE_DEVICE_COOKIE = '__Host-MineDevVoice';
 const VOICE_DEVICE_LIFETIME = 31536000;
 
+// Store only the device class, never the full user agent.
+function voice_client_platform(string $userAgent): ?string
+{
+    if (preg_match('/Android|Dalvik|iPhone|iPad|iPod|Mobile/i', $userAgent)) return 'mobile';
+    if (preg_match('/Windows NT|Macintosh|X11|CrOS|Linux x86|Linux i[3-6]86/i', $userAgent)) return 'desktop';
+    return null;
+}
+
 function voice_device_hash(): ?string
 {
     $token = $_COOKIE[VOICE_DEVICE_COOKIE] ?? '';

@@ -17,11 +17,12 @@ $raw = file_get_contents('php://input', false, null, 0, 32769);
 $input = is_string($raw) && strlen($raw) <= 32768 ? json_decode($raw, true) : null;
 if (!is_array($input) || !csrf_valid($input)) json_response(['error' => 'Sessão inválida'], 403);
 $action = (string)($input['action'] ?? '');
+$platform = voice_client_platform((string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
 
 try {
     if ($action === 'device-status' || $action === 'connect' || $action === 'forget') {
         $hash = voice_device_hash();
-        $identity = voice_state(static function (array &$state) use ($hash, $action): ?array {
+        $identity = voice_state(static function (array &$state) use ($hash, $action, $platform): ?array {
             $device = $hash !== null ? ($state['devices'][$hash] ?? null) : null;
             if (!$device) return null;
             if ($action === 'forget') {
@@ -31,6 +32,7 @@ try {
                 }
                 return null;
             }
+            if ($platform !== null) $device['platform'] = $state['devices'][$hash]['platform'] = $platform;
             if ($action === 'connect') $device['expires'] = $state['devices'][$hash]['expires'] = time() + VOICE_DEVICE_LIFETIME;
             if ($action === 'connect') $state['devices'][$hash]['lastAccess'] = time();
             $device['muted'] = (bool)($state['devices'][$hash]['muted'] ?? false);
@@ -83,6 +85,7 @@ try {
         $hash = hash('sha256', $token);
         $old = voice_device_hash();
         $identity += ['linked' => time(), 'expires' => time() + VOICE_DEVICE_LIFETIME];
+        if ($platform !== null) $identity['platform'] = $platform;
         voice_state(static function (array &$state) use ($hash, $old, $identity): void {
             if ($old !== null) unset($state['devices'][$old]);
             if (count($state['devices']) >= 1000) throw new RuntimeException('Device limit reached');
@@ -133,11 +136,15 @@ try {
             json_response(['error' => 'Mundo de voz atualizado.', 'expired' => true], 409);
         }
     }
-    $result = voice_state(static function (array &$state) use ($voice, $peer, $instance, $snapshot, $position, $action, $input): array {
+    $result = voice_state(static function (array &$state) use ($voice, $peer, $instance, $snapshot, $position, $action, $input, $platform): array {
         if (!isset($state['peers'][$peer]) || (isset($voice['device']) && !isset($state['devices'][$voice['device']]))) {
             return ['error' => 'Sessão de voz expirada.', 'expired' => true];
         }
         if ($action === 'poll') {
+            if ($platform !== null && isset($voice['device'])) {
+                $state['devices'][$voice['device']]['platform'] = $platform;
+                $state['peers'][$peer]['platform'] = $platform;
+            }
             unset($state['peers'][$peer]['quality']);
             $quality = $input['quality'] ?? null;
             if ($position && is_array($quality)) {

@@ -38,6 +38,7 @@ try {
             $rows[]=['id'=>$id,'name'=>$device['name'],'instance'=>$device['instance'],
                 'linked'=>$device['linked'] ?? null,'lastAccess'=>$device['lastAccess'] ?? null,
                 'world'=>bedrock_instance_config($device['instance'])['name'] ?? $device['instance'],
+                'platform'=>$active['platform'] ?? $device['platform'] ?? null,
                 'present'=>false,
                 'started'=>$active['started'] ?? null,
                 'online'=>$active!==null,'muted'=>(bool)($device['muted'] ?? false),
@@ -74,7 +75,7 @@ try {
                 unset($unlinked[$key]);
             }
             foreach ($unlinked as $name) {
-                $rows[]=['id'=>null,'name'=>$name,'instance'=>$instance,'world'=>$world['name'],
+                $rows[]=['id'=>null,'name'=>$name,'instance'=>$instance,'world'=>$world['name'],'platform'=>null,
                     'linked'=>null,'lastAccess'=>null,'started'=>null,'present'=>true,
                     'online'=>false,'muted'=>false,'speaking'=>false];
             }

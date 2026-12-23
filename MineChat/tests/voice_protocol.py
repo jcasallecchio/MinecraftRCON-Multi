@@ -128,6 +128,16 @@ def test():
             rows=json.load(admin.open('http://'+addr+'/voice_manage.php'))['devices']
             assert len(rows)==2 and rows[0]['present'] and rows[0]['online'] and rows[0]['started']
             assert rows[1]['name']=='Player Two' and rows[1]['present'] and not rows[1]['online'] and rows[1]['id'] is None
+            assert rows[1]['platform'] is None
+            client.addheaders=[('User-Agent','Mozilla/5.0 (Windows NT 10.0; Win64; x64)')]
+            call('poll')
+            assert json.load(admin.open('http://'+addr+'/voice_manage.php'))['devices'][0]['platform']=='desktop'
+            client.addheaders=[('User-Agent','Dalvik/2.1.0 (Linux; U; Android 13)')]
+            call('poll')
+            assert json.load(admin.open('http://'+addr+'/voice_manage.php'))['devices'][0]['platform']=='mobile'
+            client.addheaders=[('User-Agent','Python-urllib')]
+            call('poll')
+            assert json.load(admin.open('http://'+addr+'/voice_manage.php'))['devices'][0]['platform']=='mobile'
             state=json.loads(file.read_text())
             state['peers']['neighbor']=dict(instance='main',name='Player Two',seen=int(time.time()))
             file.write_text(json.dumps(state))
