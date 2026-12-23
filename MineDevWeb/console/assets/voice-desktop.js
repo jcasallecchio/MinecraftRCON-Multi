@@ -88,7 +88,7 @@
     const transmitting = !!stream?.getAudioTracks()[0]?.enabled;
     button.disabled = forced;
     button.dataset.state = forced || muted ? 'off' : transmitting ? 'on' : 'waiting';
-    button.setAttribute('aria-pressed', String(transmitting));
+    button.setAttribute('aria-pressed', String(!muted && !forced));
     button.textContent = forced ? 'Microfone bloqueado' : muted ? 'Ativar microfone' : 'Silenciar microfone';
     button.title = forced ? 'Silenciado pela administração' : muted ? 'Microfone silenciado' : !available ? 'Aguardando posição no Minecraft' : el('ptt').checked && !pressed ? 'Pressione F8 para falar' : 'Microfone ativo';
   }
