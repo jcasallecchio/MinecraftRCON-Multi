@@ -24,3 +24,7 @@ A versão inicial não contém assinatura Authenticode. A distribuição públic
 A janela padrão tem 920 × 510 pixels, com a paisagem do MineChat Android e controles distribuídos em duas colunas. A seleção de saída usa o dispositivo de reprodução associado ao elemento de áudio. O botão Testar reproduz um sinal curto para verificar a saída independentemente da conexão WebRTC. O WebView2 autoriza a reprodução automática para a origem do MineDev e corrige a permissão salva pela versão anterior.
 
 O cliente verifica o manifesto ao abrir e a cada 30 segundos. Se uma versão superior estiver disponível, a interface de voz fica bloqueada até a atualização. A publicação deve manter o manifesto atualizado após disponibilizar o executável correspondente. Se a verificação estiver indisponível, a interface fica bloqueada até a consulta voltar a funcionar.
+
+## Versão 1.0.2
+
+A waveform mede a captura local enquanto a faixa de transmissão permanece subordinada à presença no Minecraft, ao silenciamento administrativo e ao Push-to-Talk. A janela mantém os controles em duas colunas com ações compactas. O encerramento libera a captura e a faixa de envio.
