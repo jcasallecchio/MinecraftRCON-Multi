@@ -20,6 +20,7 @@ from flask import Flask, jsonify, request
 from waitress import serve
 from backup_manager import BackupError, create_scheduled_backup, list_scheduled_backups, restore_backup
 from voice_auth import VoiceCodes, requested_voice_names
+from signaling_health import signaling_ready
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 128 * 1024

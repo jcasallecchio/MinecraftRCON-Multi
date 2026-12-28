@@ -43,6 +43,7 @@ COPY voice_pack/ /voice_pack/
 COPY backup_manager.py /backup_manager.py
 COPY update_transaction.py /update_transaction.py
 COPY public_address.py /public_address.py
+COPY signaling_health.py /signaling_health.py
 COPY seed_tile_worker.py /seed_tile_worker.py
 COPY seed_bootstrap.py /seed_bootstrap.py
 COPY publish_seed_layer.py /publish_seed_layer.py

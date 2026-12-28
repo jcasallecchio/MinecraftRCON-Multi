@@ -413,6 +413,7 @@ from pathlib import Path
 properties_path = Path(sys.argv[1])
 settings = {
     "transport": "nethernet",
+    "server-ip": "0.0.0.0",
     "server-port": sys.argv[2],
     "server-portv6": sys.argv[3],
     "server-udp-ports": f"{sys.argv[7]}:{sys.argv[2]}:{sys.argv[2]}" if sys.argv[7] != "-" else sys.argv[2],
@@ -523,7 +524,7 @@ start_and_wait_server() {
       return 1
     fi
     startup_log=$(tail -n +$((old_line_count + 1)) "$SERVER_DIR/server.log")
-    if grep -Fq "Server started." <<< "$startup_log" && grep -Fq "Accepting clients on" <<< "$startup_log"; then
+    if grep -Fq "Server started." <<< "$startup_log" && python3 /signaling_health.py "$BEDROCK_PORT"; then
       server_ready=true
       break
     fi
@@ -531,13 +532,19 @@ start_and_wait_server() {
   done
 
   if [[ "$server_ready" != true ]]; then
-    log $RED "O servidor Minecraft não confirmou a abertura da porta e a inicialização após 60 segundos."
-    tail -n 40 "$SERVER_DIR/server.log" || true
-    return 1
+    if server_session_exists && grep -Fq "Server started." <<< "$startup_log"; then
+      log $RED "Bedrock iniciou, mas a sinalização TCP IPv4 $BEDROCK_PORT está indisponível. O monitor continuará verificando."
+    else
+      log $RED "O servidor Minecraft não confirmou a inicialização após 60 segundos."
+      tail -n 40 "$SERVER_DIR/server.log" || true
+      return 1
+    fi
   fi
   printf '%s\n' "$(date +%s)" > "$SERVER_DIR/.server_started_at.tmp"
   mv "$SERVER_DIR/.server_started_at.tmp" "$SERVER_DIR/.server_started_at"
-  log $GREEN "Servidor Minecraft pronto."
+  if [[ "$server_ready" == true ]]; then
+    log $GREEN "Servidor Minecraft pronto; sinalização TCP IPv4 $BEDROCK_PORT verificada."
+  fi
 }
 
 if ! start_and_wait_server; then
@@ -596,6 +603,8 @@ dns_confirmations=0
 next_dns_check=$((SECONDS + 60))
 restart_delay=5
 last_server_started=$SECONDS
+next_signaling_check=$((SECONDS + 30))
+signaling_ok=unknown
 while kill -0 "$RCON_PID" 2>/dev/null; do
   if [[ -e "$SERVER_DIR/.maintenance" ]]; then
     sleep 1
@@ -632,6 +641,20 @@ while kill -0 "$RCON_PID" 2>/dev/null; do
     else
       dns_candidate=""
       dns_confirmations=0
+    fi
+  fi
+  if (( SECONDS >= next_signaling_check )); then
+    next_signaling_check=$((SECONDS + 30))
+    if python3 /signaling_health.py "$BEDROCK_PORT"; then
+      if [[ "$signaling_ok" != true ]]; then
+        log $GREEN "Sinalização TCP IPv4 $BEDROCK_PORT recuperada."
+      fi
+      signaling_ok=true
+    else
+      if [[ "$signaling_ok" != false ]]; then
+        log $RED "Sinalização TCP IPv4 $BEDROCK_PORT indisponível. Verifique a instância; nenhum jogador será desconectado automaticamente."
+      fi
+      signaling_ok=false
     fi
   fi
   if ! server_session_exists; then
