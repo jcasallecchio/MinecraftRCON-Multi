@@ -587,7 +587,18 @@
       historyDraft = '';
       const output = $('#terminalOutput');
       output.replaceChildren();
-      records.forEach(r => appendTerminal(r.command, 'command', '›', r.created_at * 1000));
+      records.forEach(record => {
+        appendTerminal(record.command, 'command', '›', record.created_at * 1000);
+        if (!record.result_at) return;
+        const timestamp = record.result_at * 1000;
+        const lines = Array.isArray(record.output) ? record.output : [];
+        lines.forEach(line => appendTerminal(line, record.failed ? 'error' : 'result', record.failed ? '!' : '·', timestamp));
+        if (!lines.length && record.message) {
+          appendTerminal(record.message, record.failed ? 'error' : (record.confirmed ? 'result' : 'warning'), record.failed ? '!' : '·', timestamp);
+        }
+        if (record.truncated) appendTerminal('Retorno limitado no histórico.', 'warning', '!', timestamp);
+        if (record.confirmed) appendTerminal('Execução confirmada pelo servidor.', 'system', '✓', timestamp);
+      });
       if (!records.length) appendTerminal('Nenhum comando registrado nesta instância.', 'system', '·');
     } catch (error) {
       if (instance === activeInstance && job === terminalLoadJob) toast('Histórico do terminal: ' + error.message, 'error');

@@ -162,9 +162,10 @@ if ($action === 'command') {
     if (bedrock_instance_config($instanceId) === null) {
         json_response(['error' => ['code' => 'invalid_instance', 'message' => 'Instância inválida.']], 400);
     }
-    terminal_history_record($instanceId, '/' . $command);
+    $terminalRecordId = terminal_history_record($instanceId, '/' . $command);
     $result = bedrock_request('/api/v1/commands', 'POST', ['command' => $command], $instanceId);
     if (!$result['ok']) {
+        terminal_history_complete($instanceId, $terminalRecordId, [], (string)$result['error'], false, true);
         audit_event(authenticated_actor(), 'command', $command, 'failed', (string)$result['error']);
         bedrock_failure($result);
     }
@@ -172,6 +173,8 @@ if ($action === 'command') {
     $lines = is_array($data['console_output'] ?? null) ? $data['console_output'] : [];
     $detail = implode("\n", array_map('strval', $lines));
     $status = !empty($data['sent']) ? 'sent' : 'failed';
+    terminal_history_complete($instanceId, $terminalRecordId, $lines, (string)($data['message'] ?? 'Comando enviado.'),
+        (bool)($data['execution_confirmed'] ?? false));
     audit_event(authenticated_actor(), 'command', $command, $status, $detail !== '' ? $detail : (string)($data['message'] ?? ''));
     json_response([
         'ok' => true,
