@@ -221,7 +221,7 @@
       updated.textContent = payload.generated_at
         ? `Snapshot de ${new Date(payload.generated_at).toLocaleString('pt-BR')}`
         : 'Snapshot disponível';
-      const mapUrl = `map/${encodeURIComponent(requestedInstance)}/${requestedDimension === 'overworld' ? '' : requestedDimension + '/'}?v=${encodeURIComponent(payload.generated_at || 'current')}${reloadFrame ? `&reload=${Date.now()}` : ''}`;
+      const mapUrl = `map/${encodeURIComponent(requestedInstance)}/${requestedDimension === 'overworld' ? '' : requestedDimension + '/index.html'}?v=${encodeURIComponent(payload.generated_at || 'current')}${reloadFrame ? `&reload=${Date.now()}` : ''}`;
       if (reloadFrame || !frame.src.endsWith(mapUrl)) frame.src = mapUrl;
       openLink.href = mapUrl;
       empty.hidden = true;

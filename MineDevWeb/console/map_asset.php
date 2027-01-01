@@ -12,6 +12,10 @@ if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,31}$/', $instanceId) || bedrock_instance
 
 $asset = (string)($_GET['asset'] ?? '');
 $asset = rawurldecode($asset);
+// Serve dimension directory indexes.
+if (in_array($asset, ['nether', 'nether/', 'end', 'end/'], true)) {
+    $asset = rtrim($asset, '/') . '/index.html';
+}
 if ($asset === '') {
     $asset = 'index.html';
 }
