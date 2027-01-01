@@ -25,6 +25,7 @@
   let terminalRevision = 0;
   let recallingCommand = false;
   let selectedSuggestion = -1;
+  let suggestionNavigation = false;
   let lastTelemetry = null;
   let activeInstance = sessionStorage.getItem('minedev-instance') || 'main';
   let mapDimension = ['overworld', 'nether', 'end'].includes(sessionStorage.getItem('minedev-map-dimension')) ? sessionStorage.getItem('minedev-map-dimension') : 'overworld';
@@ -525,7 +526,11 @@
   function appendTerminal(text, type = 'result', marker = '·', timestamp = null) {
     appendOutput($('#terminalOutput'), text, type, marker, timestamp);
   }
-  function hideSuggestions() { $('#suggestions').hidden = true; selectedSuggestion = -1; }
+  function hideSuggestions() {
+    $('#suggestions').hidden = true;
+    selectedSuggestion = -1;
+    suggestionNavigation = false;
+  }
 
   function commandTokens(value) {
     const tokens = [];
@@ -779,21 +784,32 @@
     if (suffix && /^\s/.test(suffix)) caret += 1;
     input.setSelectionRange(caret, caret);
     selectedSuggestion = -1;
+    suggestionNavigation = false;
     input.focus(); showSuggestions();
   }
 
   $('#commandInput')?.addEventListener('input', () => {
-    selectedSuggestion = -1; historyPointer = commandHistory.length; historyDraft = '';
+    selectedSuggestion = -1; suggestionNavigation = false;
+    historyPointer = commandHistory.length; historyDraft = '';
     showSuggestions();
   });
-  $('#commandInput')?.addEventListener('click', () => { selectedSuggestion = -1; showSuggestions(); });
+  $('#commandInput')?.addEventListener('click', () => { selectedSuggestion = -1; suggestionNavigation = false; showSuggestions(); });
   $('#commandInput')?.addEventListener('keyup', event => {
     if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) { selectedSuggestion = -1; showSuggestions(); }
   });
   $('#commandInput')?.addEventListener('keydown', event => {
     if (event.isComposing) return;
     const options = currentSuggestions();
-    if (event.altKey && options.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    if (event.ctrlKey && !event.altKey && (event.code === 'Space' || event.key === ' ')) {
+      event.preventDefault();
+      if (!options.length) { hideSuggestions(); return; }
+      suggestionNavigation = true;
+      selectedSuggestion = 0;
+      showSuggestions();
+      return;
+    }
+    if (suggestionNavigation && options.length && !event.altKey && !event.ctrlKey && !event.metaKey &&
+        (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault();
       selectedSuggestion = event.key === 'ArrowDown'
         ? (selectedSuggestion + 1) % options.length
