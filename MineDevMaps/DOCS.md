@@ -8,3 +8,5 @@ Copie esta pasta para /addons/minedev_maps, recarregue a loja local, instale Min
 - Destino em /share/htdocs/minedev/storage/maps, com scripts da pasta assets e marcadores em storage/map-overlays. A camada de seed tem ciclo próprio.
 - Compara o conteúdo dos arquivos do mundo com a cópia antes e depois da leitura. O renderizador só abre a cópia temporária. Essa verificação serve para visualização e não substitui backup de recuperação do Bedrock.
 - Em caso de falha, consulte o log. Nova tentativa após 15 minutos. A publicação usa troca atômica de diretórios e guarda uma versão anterior em .daily-backup-{id}. Evite executar o gerador manual simultaneamente.
+
+A validação usa level-name em server.properties para identificar a pasta. O título interno em levelname.txt pode ser diferente.

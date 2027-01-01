@@ -46,6 +46,17 @@ class MapTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 maps.render(self.world, self.dest, "overworld")
 
+    def test_display_title_can_differ(self):
+        instance = self.root / "skyblock"
+        world = instance / "worlds" / "SkyBlock"
+        world.mkdir(parents=True)
+        (world / "levelname.txt").write_text("Skyblock_")
+        (instance / "server.properties").write_text("level-name=SkyBlock\n")
+        with patch("maps.INSTANCES", self.root):
+            self.assertEqual(maps.world_path("skyblock", "SkyBlock"), world)
+            with self.assertRaises(ValueError):
+                maps.world_path("skyblock", "Other")
+
     def test_missing_manifest(self):
         (self.world / "db/MANIFEST-000001").unlink()
         with self.assertRaises(ValueError):

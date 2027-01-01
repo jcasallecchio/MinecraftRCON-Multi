@@ -114,11 +114,22 @@ def publish(stage, target):
         stage.rename(target)
 
 
-def update(instance, name):
+def world_path(instance, name):
     world = INSTANCES / instance / "worlds" / name
+    # The display title in levelname.txt can differ from the directory.
+    properties = (INSTANCES / instance / "server.properties").read_text(encoding="utf-8-sig")
+    configured = [line.split("=", 1)[1].strip() for line in properties.splitlines()
+                  if line.startswith("level-name=")]
+    if configured != [name]:
+        raise ValueError("level-name do servidor divergente")
+    if not (world / "levelname.txt").is_file():
+        raise ValueError("Mundo sem levelname.txt")
+    return world
+
+
+def update(instance, name):
+    world = world_path(instance, name)
     target = MAPS / instance
-    if (world / "levelname.txt").read_text().strip() != name:
-        raise ValueError("Nome do mundo divergente")
     with tempfile.TemporaryDirectory(dir="/data") as tmp, tempfile.TemporaryDirectory(dir=MAPS, prefix=".daily-") as staging:
         copy = Path(tmp) / "world"
         stamp = snapshot(world, copy)
