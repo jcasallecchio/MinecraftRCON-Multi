@@ -1,0 +1,21 @@
+{
+  "name": "MineDev Mapas",
+  "version": "1.0.1",
+  "slug": "minedev_maps",
+  "description": "Gera diariamente os mapas de Abydos, Colinas e SkyBlock com os mundos em funcionamento.",
+  "arch": [
+    "amd64"
+  ],
+  "startup": "application",
+  "boot": "auto",
+  "init": false,
+  "map": [
+    "share:rw"
+  ],
+  "options": {
+    "hora": "04:00"
+  },
+  "schema": {
+    "hora": "match(^([01][0-9]|2[0-3]):[0-5][0-9]$)"
+  }
+}
