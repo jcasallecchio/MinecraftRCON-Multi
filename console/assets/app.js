@@ -198,6 +198,34 @@
       openLink.hidden = true;
     }
   }
+  $('#mapGenerate')?.addEventListener('click', async () => {
+    const button = $('#mapGenerate');
+    const instance = activeInstance;
+    button.disabled = true;
+    button.textContent = 'Gerando…';
+    try {
+      let { job } = await api('map-generation', { method: 'POST', body: {} });
+      if (!job) throw new Error('Solicitação não recebida.');
+      const id = job.id;
+      toast('Geração do mapa solicitada.');
+      while (job.status === 'queued' || job.status === 'running') {
+        await new Promise(resolve => setTimeout(resolve, 4000));
+        if (activeInstance !== instance) return;
+        const result = await api('map-generation');
+        if (!result.job || result.job.id !== id) throw new Error('Solicitação de mapa substituída.');
+        job = result.job;
+      }
+      if (activeInstance !== instance) return;
+      if (job.status !== 'done') throw new Error('Falha ao gerar o mapa. Consulte o log de MineDev Mapas.');
+      await loadMapStatus(true);
+      toast('Mapa atualizado.');
+    } catch (error) {
+      if (activeInstance === instance) toast(error.message || 'Falha ao gerar mapa.', 'error');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Gerar mapa';
+    }
+  });
   $('#mapRefresh')?.addEventListener('click', () => loadMapStatus(true));
   const mapDimensionPicker = $('#mapDimension');
   if (mapDimensionPicker) {

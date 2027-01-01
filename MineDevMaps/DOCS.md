@@ -10,3 +10,5 @@ Copie esta pasta para /addons/minedev_maps, recarregue a loja local, instale Min
 - Em caso de falha, consulte o log. Nova tentativa após 15 minutos. A publicação usa troca atômica de diretórios e guarda uma versão anterior em .daily-backup-{id}. Evite executar o gerador manual simultaneamente.
 
 A validação usa level-name em server.properties para identificar a pasta. O título interno em levelname.txt pode ser diferente.
+
+No MineDev, Gerar mapa solicita uma nova cópia validada e renderização ao complemento. O botão de recarga ao lado apenas abre o último mapa publicado. A fila privada storage/map-requests é consultada a cada 5 segundos quando o gerador está livre. A geração não reinicia o jogo.

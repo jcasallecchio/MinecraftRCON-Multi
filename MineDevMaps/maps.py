@@ -157,23 +157,44 @@ def update(instance, name):
 
 
 if __name__ == "__main__":
+    import map_queue
     os.nice(10)
     hour, minute = map(int, json.loads(Path("/data/options.json").read_text())["hora"].split(":"))
     print(now(), "Agenda diária", hour, minute, time.tzname)
+    retry_after = {}
+    first = True
     while True:
         current = now()
         due = current.replace(hour=hour, minute=minute, second=0, microsecond=0)
         if current < due:
             due -= timedelta(days=1)
         for instance, name in WORLDS.items():
+            job_id = None
+            try:
+                job_id = map_queue.claim(instance, recover=first)
+            except Exception:
+                traceback.print_exc()
+            if job_id:
+                print(now(), instance, "geração solicitada")
+                try:
+                    update(instance, name)
+                    map_queue.finish(instance, job_id, True)
+                    (Path("/data") / (instance + ".date")).write_text(due.date().isoformat())
+                except Exception:
+                    traceback.print_exc()
+                    map_queue.finish(instance, job_id, False)
+                    retry_after[instance] = time.time() + 900
+                continue
             state = Path("/data") / (instance + ".date")
             if state.exists() and state.read_text() == due.date().isoformat():
+                continue
+            if time.time() < retry_after.get(instance, 0):
                 continue
             try:
                 update(instance, name)
                 state.write_text(due.date().isoformat())
             except Exception:
                 traceback.print_exc()
-        time.sleep(900 if any(not (Path("/data") / (key + ".date")).exists() or
-                              (Path("/data") / (key + ".date")).read_text() != due.date().isoformat()
-                              for key in WORLDS) else 60)
+                retry_after[instance] = time.time() + 900
+        first = False
+        time.sleep(5)

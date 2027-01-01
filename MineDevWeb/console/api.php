@@ -221,6 +221,22 @@ if ($action === 'instances') {
     json_response(['instances' => bedrock_instance_public_list()]);
 }
 
+if ($action === 'map-generation') {
+    if (!in_array($method, ['GET', 'POST'], true)) {
+        header('Allow: GET, POST');
+        json_response(['error' => ['code' => 'method_not_allowed', 'message' => 'Método não permitido.']], 405);
+    }
+    require_once __DIR__ . DIRECTORY_SEPARATOR . 'map_generation.php';
+    try {
+        $result = map_generation_request((string)($_GET['instance_id'] ?? ''), $method === 'POST');
+        json_response($result);
+    } catch (InvalidArgumentException $error) {
+        json_response(['error' => ['code' => 'invalid_instance', 'message' => 'Instância inválida.']], 400);
+    } catch (Throwable $error) {
+        json_response(['error' => ['code' => 'map_queue_unavailable', 'message' => 'Fila de mapas indisponível.']], 503);
+    }
+}
+
 if ($action === 'map-status') {
     reject_method('GET');
     $instanceId = (string)($_GET['instance_id'] ?? 'main');
