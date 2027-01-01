@@ -145,7 +145,7 @@
     button.title = forced ? 'Silenciado pela administração' : muted ? 'Microfone silenciado' : !available ? 'Aguardando posição no Minecraft' : pttEnabled && !pressed ? 'Pressione F8 para falar' : 'Microfone ativo';
   }
   function volume(entry, distance) {
-    const level = deaf ? 0 : gain * Math.max(0, 1 - distance / voiceRange);
+    const level = deaf ? 0 : gain * (voiceRange===0 ? 1 : Math.max(0, 1 - distance / voiceRange));
     if (entry.audio) entry.audio.volume = Math.min(1, level);
   }
   async function signal(id, value) { await request('signal', {target: id, signal: value}); }
@@ -229,10 +229,10 @@
       sampleMic();
       const quality=await measureTransport();
       if(!running)return;
-      const data = await request('poll', {speaking: peak > 0.025 && !!stream?.getAudioTracks()[0]?.enabled,quality,rangeAware:true});
+      const data = await request('poll', {speaking: peak > 0.025 && !!stream?.getAudioTracks()[0]?.enabled,quality,rangeAware:true,unlimitedAware:true});
       if (!running) return;
       available = data.available;
-      if (Number.isInteger(data.range) && data.range >= 10 && data.range <= 200) voiceRange = data.range; forced = !!data.muted;
+      if (Number.isInteger(data.range) && (data.range===0 || (data.range >= 10 && data.range <= 200))) voiceRange = data.range; forced = !!data.muted;
       if (!available) {
         setMuted(muted); closeAll();
         status('');

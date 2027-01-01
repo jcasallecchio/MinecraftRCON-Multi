@@ -13,10 +13,11 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="<?= htmlspecialchars($_SESSION['csrf'], ENT_QUOTES, 'UTF-8') ?>">
-  <title>MineDev · Voz</title>
-  <link rel="stylesheet" href="assets/voice.css">
-  <script src="assets/voice.js?v=range1" defer></script>
-</head>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<title>MineDev · Voz</title>
+  <link rel="stylesheet" href="assets/app.css?v=45"><link rel="stylesheet" href="assets/voice.css?v=39">
+  <script src="assets/voice.js?v=unlimited1" defer></script>
+<link rel="stylesheet" href="assets/themes.css?v=3"><script src="assets/interface.js?v=4"></script></head>
 <body>
   <main class="voice-card">
     <p class="voice-brand">MINEDEV / VOZ</p>

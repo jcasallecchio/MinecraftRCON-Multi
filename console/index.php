@@ -23,7 +23,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="stylesheet" href="assets/app.css?v=64">
-  <link rel="stylesheet" href="assets/voice-admin.css?v=10">
+  <link rel="stylesheet" href="assets/voice-admin.css?v=11">
   <link rel="stylesheet" href="assets/themes.css?v=3">
   <script src="assets/interface.js?v=4"></script>
 </head>
@@ -186,6 +186,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
               <form id="voiceRangeForm" class="voice-range-form">
               <label>Mundo<select id="voiceRangeWorld" required></select></label>
               <label>Alcance de voz (blocos)<input id="voiceRangeValue" type="number" min="10" max="200" step="1" value="40" required></label>
+              <label class="voice-range-unlimited"><input id="voiceRangeUnlimited" type="checkbox"> ∞ Sem limite</label>
               <button type="submit" class="button secondary" id="voiceRangeSave" disabled>Salvar alcance</button>
               <span id="voiceRangeStatus" role="status" aria-live="polite"></span>
               </form>
@@ -195,7 +196,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
             <button id="voiceRangeOpen" class="voice-range-fab" type="button" title="Configurar alcance de voz" aria-label="Configurar alcance de voz" aria-haspopup="dialog">
               <svg class="ui-icon" aria-hidden="true"><use href="#i-target"/></svg>
             </button>
-            <script src="assets/voice-devices.js?v=6" defer></script>
+            <script src="assets/voice-devices.js?v=7" defer></script>
           </article>
         </section>
         <section class="view" id="view-account" data-view="account">

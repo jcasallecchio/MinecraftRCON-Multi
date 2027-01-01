@@ -7,6 +7,7 @@
   const rangeForm=document.getElementById('voiceRangeForm');
   const rangeWorld=document.getElementById('voiceRangeWorld');
   const rangeValue=document.getElementById('voiceRangeValue');
+  const rangeUnlimited=document.getElementById('voiceRangeUnlimited');
   const rangeSave=document.getElementById('voiceRangeSave');
   const rangeStatus=document.getElementById('voiceRangeStatus');
   const rangeDialog=document.getElementById('voiceRangeDialog');
@@ -21,8 +22,13 @@
   let worlds=[], rangeDirty=false, rangeSaving=false;
   function syncRange(){
     const world=worlds.find(w=>w.id===rangeWorld.value);
-    if(!rangeDirty && world)rangeValue.value=world.range;
-    rangeSave.disabled=rangeSaving || !world || !rangeValue.validity.valid || Number(rangeValue.value)===world.range;
+    if(!rangeDirty && world){
+      rangeUnlimited.checked=world.range===0;
+      rangeValue.value=world.range===0?40:world.range;
+    }
+    rangeValue.disabled=rangeUnlimited.checked;
+    const range=rangeUnlimited.checked?0:Number(rangeValue.value);
+    rangeSave.disabled=rangeSaving || !world || (!rangeUnlimited.checked && !rangeValue.validity.valid) || range===world.range;
   }
   function renderRanges(values){
     if(!Array.isArray(values))return;
@@ -37,11 +43,12 @@
   }
   rangeWorld.onchange=()=>{rangeDirty=false;rangeStatus.textContent='';syncRange();};
   rangeValue.oninput=()=>{rangeDirty=true;rangeStatus.textContent='';syncRange();};
+  rangeUnlimited.onchange=()=>{rangeDirty=true;rangeStatus.textContent='';syncRange();};
   rangeForm.onsubmit=async event=>{
     event.preventDefault();
-    if(rangeSaving||!rangeValue.validity.valid)return;
+    if(rangeSaving||(!rangeUnlimited.checked && !rangeValue.validity.valid))return;
     rangeSaving=true;syncRange();
-    const instance=rangeWorld.value, range=Number(rangeValue.value);
+    const instance=rangeWorld.value, range=rangeUnlimited.checked?0:Number(rangeValue.value);
     try{
       const result=await post('voice_manage.php',{action:'set_range',instance,range});
       rangeDirty=false;
@@ -61,23 +68,10 @@
     const m=Math.max(0,Math.floor((Date.now()/1000-n)/60));
     return (m>=60?Math.floor(m/60)+'h':'')+(m%60)+'min';
   };
-  const paths={
-    mobile:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4M11 19h2"/>',
-    desktop:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8"/>',
-    mute:'<path fill="currentColor" stroke="none" d="M2 8h4l6-5v6l-8 7H2zM7 17l5-5v9z"/><path d="M4 21 21 4M16 10q2 3-1 6m4-9q5 6-1 12"/>',
-    unmute:'<path fill="currentColor" stroke="none" d="M2 8h4l6-5v18l-6-5H2z"/><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/>',
-    listen:'<path d="M21 3c-5 0-6 3-6 6l-2 4h3v3c0 2 2 2 4 2v3M9 6q6 6 0 12M6 9q3 3 0 6M3 12h.1"/>',
-    stop:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
-    unlink:'<path d="M9 14 15 8m-4-1 3-3a4.25 4.25 0 0 1 6 6l-2 2M13 16l-3 3a4.25 4.25 0 0 1-6-6l3-3"/><circle cx="18.5" cy="18.5" r="5" fill="currentColor" stroke="none"/><path stroke="#0c100d" stroke-width="1.6" d="m17 17 3 3m0-3-3 3"/>',
-    yes:'<path stroke-width="3.6" d="m5 13 5 5 10-13"/>',
-    no:'<path stroke-width="3.6" d="M6 6l12 12M6 18 18 6"/>'
-  };
   function icon(name){
-    const el=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',
-      'stroke-width':'2','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))el.setAttribute(k,v);
-    el.innerHTML=paths[name];
-    return el;
+    const ns='http://www.w3.org/2000/svg';
+    const el=document.createElementNS(ns,'svg');el.setAttribute('viewBox','0 0 24 24');el.setAttribute('class','ui-icon');el.setAttribute('aria-hidden','true');
+    const use=document.createElementNS(ns,'use');use.setAttribute('href','#i-'+name);el.append(use);return el;
   }
   function indicator(label,cls){
     const el=element('span',undefined,cls);

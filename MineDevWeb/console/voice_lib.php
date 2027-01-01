@@ -34,11 +34,12 @@ function voice_state(callable $callback): mixed
 const VOICE_RANGE_DEFAULT = 40;
 const VOICE_RANGE_MIN = 10;
 const VOICE_RANGE_MAX = 200;
+const VOICE_RANGE_UNLIMITED = 0;
 
 function voice_range(array $state, string $instance): int
 {
     $range = $state['ranges'][$instance] ?? VOICE_RANGE_DEFAULT;
-    return is_int($range) && $range >= VOICE_RANGE_MIN && $range <= VOICE_RANGE_MAX
+    return is_int($range) && ($range === VOICE_RANGE_UNLIMITED || ($range >= VOICE_RANGE_MIN && $range <= VOICE_RANGE_MAX))
         ? $range : VOICE_RANGE_DEFAULT;
 }
 

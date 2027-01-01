@@ -172,6 +172,16 @@ def test():
             cache.write_text(json.dumps(snapshot))
             assert call('poll',rangeAware=True)['peers']==[]
             call('signal',400,target='neighbor',signal={'type':'ice'})
+            admin_post('voice_manage.php',action='set_range',instance='main',range=0)
+            snapshot['players'][1]['position']=position(10000)
+            cache.write_text(json.dumps(snapshot))
+            unlimited=call('poll',rangeAware=True,unlimitedAware=True)
+            assert unlimited['range']==0 and unlimited['peers'][0]['distance']==10000
+            legacy=call('poll',rangeAware=True)
+            assert legacy['range']==200 and legacy['peers'][0]['distance']==0
+            snapshot['players'][1]['position']=position(1,1)
+            cache.write_text(json.dumps(snapshot))
+            assert call('poll',rangeAware=True,unlimitedAware=True)['peers']==[]
             admin_post('voice_manage.php',action='set_range',instance='main',range=40)
             with (root/'.env').open('a') as f:
                 f.write('VOICE_TURN_URL=turn:voice.example:3479?transport=tcp\n')

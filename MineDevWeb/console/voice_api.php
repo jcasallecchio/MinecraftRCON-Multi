@@ -178,13 +178,18 @@ try {
             $state['peers'][$peer]['speakingUntil'] = time() + 5;
         $range = voice_range($state, $instance);
         $rangeAware = ($input['rangeAware'] ?? false) === true;
+        $unlimitedAware = ($input['unlimitedAware'] ?? false) === true;
+        $unlimited = $range === VOICE_RANGE_UNLIMITED;
         $near = [];
         foreach ($state['peers'] as $id => $other) {
             if ($id === $peer || $other['instance'] !== $instance) continue;
             $distance = voice_distance($position, voice_position($snapshot, $other['name']));
-            if ($distance !== null && $distance <= $range) {
+            if ($distance !== null && ($unlimited || $distance <= $range)) {
                 // Legacy clients attenuate over 40 blocks. Scale for those clients only.
-                $clientDistance = $rangeAware ? $distance : $distance * VOICE_RANGE_DEFAULT / $range;
+                // Older clients clamp range to 200. Give them full-volume audio
+                // until they support the unlimited flag.
+                $clientDistance = $unlimited ? ($unlimitedAware ? $distance : 0.0)
+                    : ($rangeAware ? $distance : $distance * VOICE_RANGE_DEFAULT / $range);
                 $near[$id] = ['id' => $id, 'name' => $other['name'], 'distance' => round($clientDistance, 1)];
             }
         }
@@ -216,7 +221,8 @@ try {
             if (isset($near[$item['from']])) $signals[] = ['from' => $item['from'], 'signal' => $item['signal']];
             unset($state['signals'][$key]);
         }
-        return ['available' => true, 'peers' => array_values($near), 'signals' => $signals, 'muted' => $forcedMute, 'range' => $range];
+        return ['available' => true, 'peers' => array_values($near), 'signals' => $signals, 'muted' => $forcedMute,
+            'range' => $unlimited && !$unlimitedAware ? VOICE_RANGE_MAX : $range];
     });
     json_response($result, isset($result['error']) ? 400 : 200);
 } catch (Throwable $error) {

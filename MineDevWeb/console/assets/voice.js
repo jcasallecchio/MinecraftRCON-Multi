@@ -35,7 +35,7 @@
     el('voiceMute').textContent = muted ? 'Ativar microfone' : 'Mutar microfone';
   }
   function volume(entry, distance) {
-    const level = deaf ? 0 : Math.max(0, 1 - distance / voiceRange);
+    const level = deaf ? 0 : (voiceRange===0 ? 1 : Math.max(0, 1 - distance / voiceRange));
     if (entry.gain) entry.gain.gain.value = level;
     if (entry.audio) entry.audio.volume = level;
   }
@@ -92,10 +92,10 @@
   async function poll() {
     if (!running) return;
     try {
-      const data = await request('poll', {rangeAware:true});
+      const data = await request('poll', {rangeAware:true,unlimitedAware:true});
       if (!running) return;
       available = data.available;
-      if (Number.isInteger(data.range) && data.range >= 10 && data.range <= 200) voiceRange = data.range;
+      if (Number.isInteger(data.range) && (data.range===0 || (data.range >= 10 && data.range <= 200))) voiceRange = data.range;
       if (!available) {
         setMuted(true); closeAll();
         status('Aguardando posição atual no Minecraft. Microfone mutado.');

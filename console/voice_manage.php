@@ -16,8 +16,8 @@ try {
             $instance = $input['instance'] ?? null;
             $range = $input['range'] ?? null;
             if (!is_string($instance) || bedrock_instance_config($instance) === null ||
-                !is_int($range) || $range < VOICE_RANGE_MIN || $range > VOICE_RANGE_MAX) {
-                throw new InvalidArgumentException('Informe um alcance entre 10 e 200 blocos para um mundo válido.');
+                !is_int($range) || ($range !== VOICE_RANGE_UNLIMITED && ($range < VOICE_RANGE_MIN || $range > VOICE_RANGE_MAX))) {
+                throw new InvalidArgumentException('Informe um alcance entre 10 e 200 blocos ou sem limite.');
             }
             $state['ranges'][$instance] = $range;
         } elseif ($input) {
