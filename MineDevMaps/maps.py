@@ -128,11 +128,14 @@ def world_path(instance, name):
 
 
 def update(instance, name):
+    import map_schedule
     world = world_path(instance, name)
+    before = map_schedule.signature(world)
     target = MAPS / instance
     with tempfile.TemporaryDirectory(dir="/data") as tmp, tempfile.TemporaryDirectory(dir=MAPS, prefix=".daily-") as staging:
         copy = Path(tmp) / "world"
         stamp = snapshot(world, copy)
+        after = map_schedule.signature(world)
         print(stamp, instance, "cópia validada")
         stage = Path(staging) / "export"
         dims = []
@@ -154,21 +157,32 @@ def update(instance, name):
         integrate(stage, dict(info, dimensions=dims))
         publish(stage, target)
         print(now(), instance, "publicado", dims)
+        return before if before is not None and before == after else None
 
 
 if __name__ == "__main__":
     import map_queue
+    import map_schedule
     os.nice(10)
-    hour, minute = map(int, json.loads(Path("/data/options.json").read_text())["hora"].split(":"))
-    print(now(), "Agenda diária", hour, minute, time.tzname)
+    print(now(), "Agenda configurável de snapshots ativa")
     retry_after = {}
     first = True
     while True:
-        current = now()
-        due = current.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if current < due:
-            due -= timedelta(days=1)
+        try:
+            config = map_schedule.settings(ROOT / "storage/map-schedule.json")
+        except Exception:
+            traceback.print_exc()
+            config = {"enabled": False}
         for instance, name in WORLDS.items():
+            state_path = Path("/data") / (instance + ".schedule.json")
+            state = map_schedule.read_state(state_path)
+            if not state:
+                try:
+                    info = json.loads((MAPS / instance / "map-info.json").read_text())
+                    from datetime import datetime
+                    state = {"checked_at": int(datetime.fromisoformat(info["generated_at"]).timestamp())}
+                except (OSError, ValueError, KeyError, TypeError):
+                    state = {}
             job_id = None
             try:
                 job_id = map_queue.claim(instance, recover=first)
@@ -177,22 +191,27 @@ if __name__ == "__main__":
             if job_id:
                 print(now(), instance, "geração solicitada")
                 try:
-                    update(instance, name)
+                    fingerprint = update(instance, name)
                     map_queue.finish(instance, job_id, True)
-                    (Path("/data") / (instance + ".date")).write_text(due.date().isoformat())
+                    map_schedule.write_state(state_path, {"checked_at": int(time.time()), "signature": fingerprint})
                 except Exception:
                     traceback.print_exc()
                     map_queue.finish(instance, job_id, False)
                     retry_after[instance] = time.time() + 900
                 continue
-            state = Path("/data") / (instance + ".date")
-            if state.exists() and state.read_text() == due.date().isoformat():
+            if not config["enabled"] or not map_schedule.due(state, config["interval_minutes"]):
                 continue
             if time.time() < retry_after.get(instance, 0):
                 continue
             try:
-                update(instance, name)
-                state.write_text(due.date().isoformat())
+                current_signature = map_schedule.signature(world_path(instance, name))
+                if config["skip_unchanged"] and current_signature and current_signature == state.get("signature"):
+                    print(now(), instance, "sem alterações")
+                    state["checked_at"] = int(time.time())
+                    map_schedule.write_state(state_path, state)
+                    continue
+                fingerprint = update(instance, name)
+                map_schedule.write_state(state_path, {"checked_at": int(time.time()), "signature": fingerprint})
             except Exception:
                 traceback.print_exc()
                 retry_after[instance] = time.time() + 900

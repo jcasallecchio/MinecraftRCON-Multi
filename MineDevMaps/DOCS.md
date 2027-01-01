@@ -12,3 +12,19 @@ Copie esta pasta para /addons/minedev_maps, recarregue a loja local, instale Min
 A validação usa level-name em server.properties para identificar a pasta. O título interno em levelname.txt pode ser diferente.
 
 No MineDev, Gerar mapa solicita uma nova cópia validada e renderização ao complemento. O botão de recarga ao lado apenas abre o último mapa publicado. A fila privada storage/map-requests é consultada a cada 5 segundos quando o gerador está livre. A geração não reinicia o jogo.
+
+
+## Agenda configurável
+
+No MineDev, abra **Agenda de snapshots** na barra lateral, após Histórico.
+A configuração é global para Abydos, Colinas e SkyBlock. O padrão é verificar
+a cada 60 minutos e pular mundos sem alterações. Os intervalos disponíveis são
+15 e 30 minutos, 1, 2, 6 e 24 horas. A geração ocorre sequencialmente com
+prioridade reduzida no Home Assistant. Desabilitar a agenda não desabilita
+**Gerar mapa** manual.
+
+A detecção usa nomes, tamanhos e horários de modificação dos arquivos do
+LevelDB e de level.dat. Quando não consegue confirmar a assinatura, o worker
+gera o mapa. O snapshot continua passando pela validação de conteúdo existente.
+A opção antiga `hora` do complemento é mantida para compatibilidade e deixa
+de controlar a agenda a partir da versão 1.2.

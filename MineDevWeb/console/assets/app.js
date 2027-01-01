@@ -179,12 +179,13 @@
       else tab.removeAttribute('aria-current');
     });
     $$('.view').forEach(view => view.classList.toggle('active', view.dataset.view === name));
-    const titles = { account: 'Minha conta', console: 'Console', map: 'Mapa', stats: 'Estatísticas', commands: 'Referência', properties: 'Configuração', voice: 'Voz por proximidade', history: 'Histórico' };
+    const titles = { account: 'Minha conta', console: 'Console', map: 'Mapa', stats: 'Estatísticas', commands: 'Referência', properties: 'Configuração', voice: 'Voz por proximidade', history: 'Histórico', 'map-schedule': 'Agenda de snapshots' };
     $('#pageTitle').textContent = titles[name] || 'Console';
     if(name === 'account') $('#userBadge').setAttribute('aria-current','page');
     else $('#userBadge').removeAttribute('aria-current');
     if (name === 'history') { renderHistory(); if (historyRecords.length === 0) loadHistory(true); }
     if (name === 'map') loadMapStatus(true);
+    if (name === 'map-schedule') window.loadMapSchedule?.();
     if (name === 'stats') loadPlayerStats();
     if (name === 'properties' && propertiesInstance !== activeInstance) loadProperties();
     if (name === 'console') $('#commandInput').focus({preventScroll:true});

@@ -1,0 +1,11 @@
+.map-schedule-card{max-width:640px;padding:clamp(16px,3vw,30px);background:var(--paper);border:1px solid var(--line,#b7c2ba);border-radius:12px}
+.map-schedule-card h2{margin:0 0 8px}
+.map-schedule-card p{color:var(--muted);font-size:14px;line-height:1.5}
+#mapScheduleForm{display:grid;gap:16px;margin-top:24px}
+#mapScheduleForm label{display:grid;gap:6px;font-size:14px;font-weight:600}
+#mapScheduleForm .map-schedule-check{display:flex;align-items:center;gap:9px}
+#mapScheduleForm input{width:auto;margin:0}
+#mapScheduleForm select{max-width:260px}
+#mapScheduleForm button{justify-self:start}
+#mapScheduleStatus{font-size:13px;color:var(--muted)}
+.tabs .tab[data-tab="map-schedule"] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

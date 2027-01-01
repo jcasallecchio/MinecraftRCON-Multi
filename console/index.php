@@ -26,6 +26,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
   <link rel="stylesheet" href="assets/voice-admin.css?v=11">
   <link rel="stylesheet" href="assets/themes.css?v=3">
   <script src="assets/interface.js?v=4"></script>
+  <link rel="stylesheet" href="assets/map-schedule.css?v=1">
 </head>
 <body data-user="<?= htmlspecialchars((string)($_SESSION['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" class="<?= $isAuthenticated ? 'authenticated' : 'guest' ?>">
   <?php require __DIR__ . '/icons.php'; ?>
@@ -60,7 +61,7 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
       </button>
       <div class="sidebar-brand"><a class="brand-mark" href="#" aria-label="MineDev, início"><span class="mine-sign" aria-hidden="true"></span><span class="brand-name">MineDev</span></a>
       <button class="icon-button nav-close" id="navClose" type="button" aria-label="Fechar menu"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button></div>
-      <nav class="tabs" aria-label="Seções do console"><button class="tab active" data-tab="console" type="button" aria-label="Console" title="Console" aria-current="page"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-console"/></svg><span>Console</span></button><button class="tab" data-tab="map" type="button" aria-label="Mapa" title="Mapa"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-map"/></svg><span>Mapa</span></button><button class="tab" data-tab="stats" type="button" aria-label="Estatísticas" title="Estatísticas"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-stats"/></svg><span>Estatísticas</span></button><button class="tab" data-tab="commands" type="button" aria-label="Comandos" title="Comandos"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-commands"/></svg><span>Comandos</span></button><button class="tab" data-tab="properties" type="button" aria-label="Configuração" title="Configuração"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg><span>Configuração</span></button><button class="tab" data-tab="voice" type="button" aria-label="Voz" title="Voz"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-voice"/></svg><span>Voz</span></button><button class="tab" data-tab="history" type="button" aria-label="Histórico" title="Histórico"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-history"/></svg><span>Histórico</span></button></nav>
+      <nav class="tabs" aria-label="Seções do console"><button class="tab active" data-tab="console" type="button" aria-label="Console" title="Console" aria-current="page"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-console"/></svg><span>Console</span></button><button class="tab" data-tab="map" type="button" aria-label="Mapa" title="Mapa"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-map"/></svg><span>Mapa</span></button><button class="tab" data-tab="stats" type="button" aria-label="Estatísticas" title="Estatísticas"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-stats"/></svg><span>Estatísticas</span></button><button class="tab" data-tab="commands" type="button" aria-label="Comandos" title="Comandos"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-commands"/></svg><span>Comandos</span></button><button class="tab" data-tab="properties" type="button" aria-label="Configuração" title="Configuração"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg><span>Configuração</span></button><button class="tab" data-tab="voice" type="button" aria-label="Voz" title="Voz"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-voice"/></svg><span>Voz</span></button><button class="tab" data-tab="history" type="button" aria-label="Histórico" title="Histórico"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-history"/></svg><span>Histórico</span></button><button class="tab" data-tab="map-schedule" type="button" aria-label="Agenda de snapshots" title="Agenda de snapshots"><svg class="ui-icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Agenda de snapshots</span></button></nav>
       <div class="sidebar-bottom"><button class="sidebar-logout" id="logoutButton" type="button" aria-label="Sair da conta" title="Sair da conta"><svg class="ui-icon" aria-hidden="true"><use href="#i-logout"/></svg><span>Sair da conta</span></button></div>
     </aside>
     <header class="topbar">
@@ -199,6 +200,27 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
             <script src="assets/voice-devices.js?v=7" defer></script>
           </article>
         </section>
+        <section class="view" id="view-map-schedule" data-view="map-schedule">
+          <article class="map-schedule-card">
+            <h2>Agenda de snapshots</h2>
+            <p>Configuração global dos mapas de Abydos, Colinas e SkyBlock.</p>
+            <form id="mapScheduleForm">
+              <label class="map-schedule-check"><input id="mapScheduleEnabled" type="checkbox"> Geração automática habilitada</label>
+              <label>Intervalo de verificação
+                <select id="mapScheduleInterval">
+                  <option value="15">15 minutos</option><option value="30">30 minutos</option>
+                  <option value="60">1 hora</option><option value="120">2 horas</option>
+                  <option value="360">6 horas</option><option value="1440">24 horas</option>
+                </select>
+              </label>
+              <label class="map-schedule-check"><input id="mapScheduleSkip" type="checkbox"> Pular mundos sem alterações</label>
+              <p>A geração ocorre em sequência no Home Assistant. O botão Gerar mapa continua disponível a qualquer momento.</p>
+              <button class="button secondary" id="mapScheduleSave" type="submit" disabled>Salvar agenda</button>
+              <span id="mapScheduleStatus" role="status" aria-live="polite"></span>
+            </form>
+          </article>
+        </section>
+
         <section class="view" id="view-account" data-view="account">
           <div class="account-layout">
             <div class="account-workspace">
@@ -229,7 +251,8 @@ header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-sr
     </div>
   </div>
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-<script src="assets/app.js?v=51" defer></script>
+<script src="assets/app.js?v=52" defer></script>
 
+<script src="assets/map-schedule.js?v=1" defer></script>
 </body>
 </html>
