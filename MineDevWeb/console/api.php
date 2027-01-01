@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . DIRECTORY_SEPARATOR . 'bootstrap.php';
 require __DIR__ . DIRECTORY_SEPARATOR . 'map_players.php';
 require __DIR__ . DIRECTORY_SEPARATOR . 'player_positions.php';
+require __DIR__ . DIRECTORY_SEPARATOR . 'terminal_history.php';
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 $action = (string)($_GET['action'] ?? '');
@@ -136,6 +137,15 @@ if ($action === 'player-stats') {
     json_response($result['data']);
 }
 
+if ($action === 'terminal-history') {
+    reject_method('GET');
+    $instanceId = (string)($_GET['instance_id'] ?? 'main');
+    if (bedrock_instance_config($instanceId) === null) {
+        json_response(['error' => ['code' => 'invalid_instance', 'message' => 'Instância inválida.']], 400);
+    }
+    json_response(['commands' => terminal_history_read($instanceId)]);
+}
+
 if ($action === 'command') {
     reject_method('POST');
     $payload = read_payload();
@@ -149,6 +159,10 @@ if ($action === 'command') {
         json_response(['error' => ['code' => 'invalid_command', 'message' => 'Informe um comando Bedrock válido com até 1024 caracteres.']], 400);
     }
     $instanceId = (string)($_GET['instance_id'] ?? 'main');
+    if (bedrock_instance_config($instanceId) === null) {
+        json_response(['error' => ['code' => 'invalid_instance', 'message' => 'Instância inválida.']], 400);
+    }
+    terminal_history_record($instanceId, '/' . $command);
     $result = bedrock_request('/api/v1/commands', 'POST', ['command' => $command], $instanceId);
     if (!$result['ok']) {
         audit_event(authenticated_actor(), 'command', $command, 'failed', (string)$result['error']);

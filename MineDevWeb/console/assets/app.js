@@ -11,14 +11,19 @@
   let activeCategory = 'Todos';
   let historyRecords = [];
   let historyCursor = 0;
+  let historyHasMore=false, historyLoading=false, historyLoadJob=0, historyLoadFailed=false;
   let activityCursor = 0;
   let activityLoading = false;
   let feedInitialized = false;
-  let outputMode = 'terminal';
+  let playerActivity = new Map();
   let playerStats = [];
   let statsLoading = false;
   let commandHistory = [];
   let historyPointer = 0;
+  let historyDraft = '';
+  let terminalLoadJob = 0;
+  let terminalRevision = 0;
+  let recallingCommand = false;
   let selectedSuggestion = -1;
   let lastTelemetry = null;
   let activeInstance = sessionStorage.getItem('minedev-instance') || 'main';
@@ -84,14 +89,35 @@
     window.setTimeout(() => item.remove(), 4200);
   }
 
+  function playerPresenceToast(event) {
+    if (event.type !== 'join' && event.type !== 'leave') return;
+    const player = typeof event.player === 'string' ? event.player.trim() : '';
+    const world = $('#instancePicker')?.selectedOptions[0]?.textContent?.trim()
+      || lastTelemetry?.server?.world_name || activeInstance;
+    if (!player || !world) return;
+    const region = $('#toastRegion');
+    if (!region) return;
+    const item = document.createElement('div');
+    item.className = 'toast player-toast ' + (event.type === 'join' ? 'player-join' : 'player-leave');
+    const message = document.createElement('span');
+    message.textContent = player + (event.type === 'join' ? ' entrou em ' : ' saiu de ') + world;
+    const progress = document.createElement('span');
+    progress.className = 'player-toast-progress';
+    progress.setAttribute('aria-hidden', 'true');
+    item.append(message, progress);
+    region.append(item);
+    window.setTimeout(() => item.remove(), 3000);
+  }
+
   function setAuthenticated(username, token) {
     setCsrf(token);
-    $('#userBadge').textContent = (username || 'AD').slice(0, 2).toUpperCase();
+    document.body.dataset.user = username || '';
+    window.MineDevPreferences?.identify(username);
     loginScreen.hidden = true;
     appShell.hidden = false;
     document.body.classList.remove('guest');
     document.body.classList.add('authenticated');
-    $('#commandInput').focus();
+    $('#commandInput').focus({preventScroll:true});
     initializeConsole();
   }
 
@@ -107,6 +133,7 @@
   $('#togglePassword')?.addEventListener('click', () => {
     const input = $('#password');
     input.type = input.type === 'password' ? 'text' : 'password';
+    $('#togglePassword').textContent = input.type === 'password' ? 'Ver' : 'Ocultar';
     $('#togglePassword').setAttribute('aria-label', input.type === 'password' ? 'Mostrar senha' : 'Ocultar senha');
   });
 
@@ -144,16 +171,24 @@
       $('#propertiesEditor').value = propertiesOriginal;
       updatePropertiesButtons();
     }
-    $$('.tab').forEach(tab => tab.classList.toggle('active', tab.dataset.tab === name));
+    $$('.tab').forEach(tab => {
+      const current = tab.dataset.tab === name;
+      tab.classList.toggle('active', current);
+      if (current) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    });
     $$('.view').forEach(view => view.classList.toggle('active', view.dataset.view === name));
-    const titles = { console: 'Visão geral', map: 'Mapa', stats: 'Estatísticas', commands: 'Referência', properties: 'Configuração', voice: 'Voz por proximidade', history: 'Histórico' };
-    $('#pageTitle').textContent = titles[name] || 'Visão geral';
-    if (name === 'history' && historyRecords.length === 0) loadHistory(true);
+    const titles = { account: 'Minha conta', console: 'Console', map: 'Mapa', stats: 'Estatísticas', commands: 'Referência', properties: 'Configuração', voice: 'Voz por proximidade', history: 'Histórico' };
+    $('#pageTitle').textContent = titles[name] || 'Console';
+    if(name === 'account') $('#userBadge').setAttribute('aria-current','page');
+    else $('#userBadge').removeAttribute('aria-current');
+    if (name === 'history') { renderHistory(); if (historyRecords.length === 0) loadHistory(true); }
     if (name === 'map') loadMapStatus(true);
     if (name === 'stats') loadPlayerStats();
     if (name === 'properties' && propertiesInstance !== activeInstance) loadProperties();
-    if (name === 'console' && outputMode === 'terminal') $('#commandInput').focus();
+    if (name === 'console') $('#commandInput').focus({preventScroll:true});
   }
+  window.MineDevNavigate = switchTab;
   $$('.tab').forEach(tab => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
 
   async function loadMapStatus(reloadFrame = false) {
@@ -237,29 +272,6 @@
     });
   }
   const mapOpen = $('#mapOpen');
-  const mobileMap = window.matchMedia('(max-width: 780px)');
-  function closeExpandedMap() {
-    document.body.classList.remove('map-expanded');
-    mapOpen.textContent = 'Abrir em outra aba ↗';
-    mapOpen.setAttribute('aria-label', 'Abrir mapa em outra aba no computador ou em tela cheia no celular');
-  }
-  mapOpen?.addEventListener('click', (event) => {
-    if (!mobileMap.matches) return;
-    event.preventDefault();
-    const expanded = document.body.classList.toggle('map-expanded');
-    mapOpen.textContent = expanded ? 'Fechar mapa ×' : 'Tela cheia ⛶';
-    mapOpen.setAttribute('aria-label', expanded ? 'Fechar mapa em tela cheia' : 'Abrir mapa em tela cheia');
-    if (expanded) $('#worldMapFrame')?.focus();
-  });
-  mobileMap.addEventListener('change', () => { if (!mobileMap.matches) closeExpandedMap(); });
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && document.body.classList.contains('map-expanded')) closeExpandedMap();
-  });
-  if (mobileMap.matches && mapOpen) {
-    mapOpen.textContent = 'Tela cheia ⛶';
-    mapOpen.setAttribute('aria-label', 'Abrir mapa em tela cheia');
-  }
-
   function propertiesDirty() {
     return !!propertiesRevision && $('#propertiesEditor').value !== propertiesOriginal;
   }
@@ -347,7 +359,7 @@
     pill.classList.toggle('connected', connected);
     pill.classList.toggle('disconnected', !connected);
     $('#connectionText').textContent = label;
-    $('#mobileStatusDot').style.background = connected ? 'var(--green)' : 'var(--red)';
+    if ($('#mobileStatusDot')) $('#mobileStatusDot').style.background = connected ? 'var(--green)' : 'var(--red)';
     $('#railStatusDot').style.background = connected ? 'var(--green)' : 'var(--red)';
   }
 
@@ -362,8 +374,8 @@
       const running = state.ok && server.status === 'running';
       const label = running ? 'Bedrock online' : server.status === 'maintenance' ? 'Manutenção' : configured ? 'Sem conexão' : 'Token pendente';
       setConnection(running, label);
-      $('#mobileServerName').textContent = server.world_name || 'Bedrock';
-      $('#mobilePlayerCount').textContent = state.telemetry?.players?.online_count === null || state.telemetry?.players?.online_count === undefined
+      if ($('#mobileServerName')) $('#mobileServerName').textContent = server.world_name || 'Bedrock';
+      if ($('#mobilePlayerCount')) $('#mobilePlayerCount').textContent = state.telemetry?.players?.online_count === null || state.telemetry?.players?.online_count === undefined
         ? '— / — online'
         : `${state.telemetry.players.online_count} / ${state.telemetry.players.max_count ?? '—'} online`;
       $('#worldName').textContent = server.world_name || '—';
@@ -374,9 +386,10 @@
       $('#gameMode').textContent = `Modo ${server.game_mode || '—'}`;
       $('#difficulty').textContent = `Dificuldade ${server.difficulty || '—'}`;
       $('#uptimeValue').textContent = formatUptime(server.uptime_seconds);
+      if ($('#railSummary')) $('#railSummary').textContent = server.world_name || '';
       const memoryValue = formatBytes(state.telemetry?.performance?.bedrock_memory_bytes);
       $('#memoryValue').textContent = memoryValue;
-      $('#mobileMemoryValue').textContent = memoryValue;
+      if ($('#mobileMemoryValue')) $('#mobileMemoryValue').textContent = memoryValue;
       const players = state.telemetry?.players;
       const playerList = $('#playerList');
       playerList.replaceChildren();
@@ -471,7 +484,7 @@
       const example = document.createElement('div'); example.className = 'command-meta command-example'; example.textContent = `Ex.: ${commandExample(command)}`;
       card.append(head, description, syntax, example);
       card.addEventListener('click', () => {
-        switchTab('console'); $('#commandInput').value = `/${command.name} `; hideSuggestions(); $('#commandInput').focus(); showSuggestions();
+        switchTab('console'); $('#commandInput').value = `/${command.name} `; hideSuggestions(); $('#commandInput').focus({preventScroll:true}); showSuggestions();
       });
       grid.append(card);
     });
@@ -500,27 +513,81 @@
     const line = document.createElement('div'); line.className = `terminal-line ${type}`;
     const time = document.createElement('span'); time.className = 'line-time'; time.textContent = lineTime(timestamp);
     const bullet = document.createElement('span'); bullet.className = 'line-marker'; bullet.textContent = marker;
-    const value = document.createElement('span'); value.textContent = String(text);
+    const value = document.createElement(type === 'command' ? 'button' : 'span'); value.textContent = String(text);
+    if (type === 'command') {
+      value.type = 'button';
+      value.className = 'terminal-command-link';
+      value.title = 'Carregar comando na barra';
+      value.addEventListener('click', () => loadCommandInInput(String(text)));
+    }
     line.append(time, bullet, value); output.append(line); output.scrollTop = output.scrollHeight;
   }
   function appendTerminal(text, type = 'result', marker = '·', timestamp = null) {
     appendOutput($('#terminalOutput'), text, type, marker, timestamp);
   }
-  function setOutputMode(mode) {
-    outputMode = mode;
-    const feed = mode === 'feed';
-    $('#terminalOutput').hidden = feed;
-    $('#feedOutput').hidden = !feed;
-    $('#outputToggle').textContent = feed ? 'Terminal' : 'Feed';
-    $('#outputToggle').setAttribute('aria-pressed', String(feed));
-    $('#outputHeading').textContent = feed ? 'Feed de jogadores' : 'Terminal do servidor';
-    hideSuggestions();
-    const output = feed ? $('#feedOutput') : $('#terminalOutput');
-    output.scrollTop = output.scrollHeight;
-    if (feed && !feedInitialized) loadPlayerEvents(true);
-  }
-  $('#outputToggle')?.addEventListener('click', () => setOutputMode(outputMode === 'feed' ? 'terminal' : 'feed'));
   function hideSuggestions() { $('#suggestions').hidden = true; selectedSuggestion = -1; }
+
+  function commandTokens(value) {
+    const tokens = [];
+    let start = -1, quote = '', escaped = false;
+    for (let i = 0; i < value.length; i++) {
+      const ch = value[i];
+      if (start < 0 && /\s/.test(ch)) continue;
+      if (start < 0) start = i;
+      if (escaped) { escaped = false; continue; }
+      if (quote && ch === '\\') { escaped = true; continue; }
+      if (quote) { if (ch === quote) quote = ''; continue; }
+      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (/\s/.test(ch)) { tokens.push({ start, end: i, value: value.slice(start, i) }); start = -1; }
+    }
+    if (start >= 0) tokens.push({ start, end: value.length, value: value.slice(start) });
+    return tokens;
+  }
+
+  function unquote(value) {
+    return String(value).replace(/^["']/, '').replace(/["']$/, '');
+  }
+
+  function completionContext() {
+    const input = $('#commandInput'), value = input.value;
+    const caret = input.selectionStart ?? value.length;
+    const tokens = commandTokens(value);
+    const index = tokens.findIndex(token => caret >= token.start && caret <= token.end);
+    if (index >= 0) {
+      const token = tokens[index];
+      return { start: token.start, end: token.end, prefix: value.slice(0, caret), index, caret };
+    }
+    return { start: caret, end: caret, prefix: value.slice(0, caret), index: tokens.filter(t => t.end < caret).length, caret };
+  }
+
+  function loadCommandInInput(command) {
+    const input = $('#commandInput');
+    if (input.disabled) return;
+    input.value = command;
+    input.focus();
+    input.setSelectionRange(command.length, command.length);
+    historyPointer = commandHistory.length;
+    historyDraft = '';
+    hideSuggestions();
+  }
+
+  async function loadTerminalHistory() {
+    const instance = activeInstance, job = ++terminalLoadJob, revision = terminalRevision;
+    try {
+      const data = await api('terminal-history');
+      if (instance !== activeInstance || job !== terminalLoadJob || revision !== terminalRevision) return;
+      const records = Array.isArray(data.commands) ? data.commands.filter(r => typeof r.command === 'string') : [];
+      commandHistory = records.map(r => r.command);
+      historyPointer = commandHistory.length;
+      historyDraft = '';
+      const output = $('#terminalOutput');
+      output.replaceChildren();
+      records.forEach(r => appendTerminal(r.command, 'command', '›', r.created_at * 1000));
+      if (!records.length) appendTerminal('Nenhum comando registrado nesta instância.', 'system', '·');
+    } catch (error) {
+      if (instance === activeInstance && job === terminalLoadJob) toast('Histórico do terminal: ' + error.message, 'error');
+    }
+  }
 
   const commonArgs = {
     gamemode: ['survival', 'creative', 'adventure', 'spectator'], difficulty: ['peaceful', 'easy', 'normal', 'hard'],
@@ -577,7 +644,8 @@
 
   function argumentSuggestions(value) {
     const input = value.replace(/^\//, '');
-    const parts = input.split(/\s+/);
+    const parts = commandTokens(input).map(token => unquote(token.value));
+    if (/\s$/.test(input)) parts.push('');
     const name = (parts[0] || '').toLowerCase();
     const trailingSpace = /\s$/.test(input);
     // parts includes the command at index zero. Subtracting one gives the
@@ -639,12 +707,13 @@
   }
 
   function currentSuggestions() {
-    const value = $('#commandInput').value;
+    const value = completionContext().prefix;
     if (!value.trim()) return [];
     const normalized = value.trimStart().replace(/^\//, '');
     if (!/\s/.test(normalized)) {
       const query = normalized.toLowerCase();
-      if ((catalog.commands || []).some(command => command.name.toLowerCase() === query)) {
+      if ($('#commandInput').selectionStart === $('#commandInput').value.length &&
+          (catalog.commands || []).some(command => command.name.toLowerCase() === query)) {
         const nextArguments = argumentSuggestions(`${value} `);
         if (nextArguments.length) return nextArguments.map(item => ({ ...item, syntax: item.label, appendAfterCommand: true }));
       }
@@ -668,7 +737,7 @@
     const options = currentSuggestions(); box.replaceChildren();
     if (input.disabled) { hideSuggestions(); return; }
     if (!options.length) {
-      const hint = currentArgumentHint(input.value);
+      const hint = currentArgumentHint(completionContext().prefix);
       if (!hint) { hideSuggestions(); return; }
       const message = document.createElement('div');
       message.className = 'suggestion-hint'; message.textContent = hint;
@@ -697,24 +766,34 @@
   function chooseSuggestion(option) {
     const input = $('#commandInput');
     const original = input.value;
-    if (option.kind === 'command') {
-      const prefix = original.trimStart().startsWith('/') ? '/' : '';
-      input.value = `${prefix}${option.value} `;
-    } else if (option.appendAfterCommand) {
-      input.value = `${original} ${option.value} `;
-    } else {
-      const endsWithSpace = /\s$/.test(original);
-      const next = endsWithSpace ? `${original}${option.value} ` : original.replace(/\S+$/, `${option.value} `);
-      input.value = next;
-    }
+    const context = completionContext();
+    let start = context.start, end = context.end;
+    let value = option.value;
+    if (option.kind === 'command') value = (original.slice(start, end).startsWith('/') ? '/' : '') + value;
+    else if (/\s/.test(value)) value = '"' + value.replace(/"/g, '\\"') + '"';
+    if (option.appendAfterCommand) { start = end = original.length; value = ' ' + value; }
+    const suffix = original.slice(end);
+    const separator = suffix ? '' : ' ';
+    input.value = original.slice(0, start) + value + separator + suffix;
+    let caret = start + value.length + separator.length;
+    if (suffix && /^\s/.test(suffix)) caret += 1;
+    input.setSelectionRange(caret, caret);
     selectedSuggestion = -1;
     input.focus(); showSuggestions();
   }
 
-  $('#commandInput')?.addEventListener('input', () => { selectedSuggestion = -1; showSuggestions(); });
+  $('#commandInput')?.addEventListener('input', () => {
+    selectedSuggestion = -1; historyPointer = commandHistory.length; historyDraft = '';
+    showSuggestions();
+  });
+  $('#commandInput')?.addEventListener('click', () => { selectedSuggestion = -1; showSuggestions(); });
+  $('#commandInput')?.addEventListener('keyup', event => {
+    if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) { selectedSuggestion = -1; showSuggestions(); }
+  });
   $('#commandInput')?.addEventListener('keydown', event => {
+    if (event.isComposing) return;
     const options = currentSuggestions();
-    if (options.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+    if (event.altKey && options.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
       event.preventDefault();
       selectedSuggestion = event.key === 'ArrowDown'
         ? (selectedSuggestion + 1) % options.length
@@ -725,11 +804,14 @@
       event.preventDefault(); chooseSuggestion(options[selectedSuggestion >= 0 ? selectedSuggestion : 0]); return;
     }
     if (event.key === 'Escape') { hideSuggestions(); return; }
-    if (event.key === 'ArrowUp' && !$('#suggestions').hidden) return;
-    if (event.key === 'ArrowUp' && commandHistory.length) {
-      event.preventDefault(); historyPointer = Math.max(0, historyPointer - 1); event.currentTarget.value = commandHistory[historyPointer] || ''; showSuggestions();
-    } else if (event.key === 'ArrowDown' && commandHistory.length) {
-      event.preventDefault(); historyPointer = Math.min(commandHistory.length, historyPointer + 1); event.currentTarget.value = commandHistory[historyPointer] || ''; showSuggestions();
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && ['ArrowUp','ArrowDown'].includes(event.key) && commandHistory.length) {
+      event.preventDefault();
+      const input = event.currentTarget;
+      if (historyPointer === commandHistory.length) historyDraft = input.value;
+      historyPointer = Math.max(0, Math.min(commandHistory.length, historyPointer + (event.key === 'ArrowUp' ? -1 : 1)));
+      input.value = historyPointer === commandHistory.length ? historyDraft : commandHistory[historyPointer];
+      input.setSelectionRange(input.value.length, input.value.length);
+      hideSuggestions();
     }
   });
   $('#commandInput')?.addEventListener('blur', () => window.setTimeout(hideSuggestions, 140));
@@ -737,113 +819,325 @@
   async function executeCommand(rawCommand) {
     const command = rawCommand.trim();
     if (!command) return;
-    if (outputMode === 'feed') setOutputMode('terminal');
     $('#commandInput').value = ''; hideSuggestions();
-    commandHistory.push(command); historyPointer = commandHistory.length;
+    const instance = activeInstance;
+    terminalRevision++;
+    commandHistory.push(command); commandHistory = commandHistory.slice(-200);
+    historyPointer = commandHistory.length; historyDraft = '';
     appendTerminal(command, 'command', '›');
     $('#sendButton').disabled = true;
     try {
       const result = await api('command', { method: 'POST', body: { command } });
+      if (instance !== activeInstance) return;
       (result.console_output || []).forEach(line => appendTerminal(line, 'result'));
       if (!result.console_output?.length) appendTerminal(result.message || 'Comando enviado; a API não confirmou a execução específica.', result.execution_confirmed ? 'result' : 'warning');
       if (result.execution_confirmed) appendTerminal('Execução confirmada pelo servidor.', 'system', '✓');
       await loadHistory(true);
     } catch (error) {
+      if (instance !== activeInstance) return;
       appendTerminal(error.message, 'error', '!');
       toast(error.message, 'error');
       await loadHistory(true);
     } finally {
+      if (instance !== activeInstance) return;
       $('#sendButton').disabled = !lastTelemetry || lastTelemetry.server?.status !== 'running';
-      $('#commandInput').focus();
+      $('#commandInput').focus({preventScroll:true});
     }
   }
   $('#commandForm')?.addEventListener('submit', event => { event.preventDefault(); executeCommand($('#commandInput').value); });
   $('#clearTerminal')?.addEventListener('click', () => {
-    if (outputMode === 'feed') {
-      $('#feedOutput').replaceChildren();
-      appendOutput($('#feedOutput'), 'Feed limpo nesta tela. Novos eventos aparecerão automaticamente.', 'system', '◆');
-    } else {
-      $('#terminalOutput').replaceChildren();
-      appendTerminal('Tela limpa. Os registros permanentes continuam no Histórico.', 'system', '◆');
-    }
+    $('#terminalOutput').replaceChildren();
+    appendTerminal('Tela limpa. Os registros permanentes continuam no Histórico.', 'system', '·');
   });
   $$('.quick-command').forEach(button => button.addEventListener('click', () => executeCommand(button.dataset.command || '')));
-  $('#refreshButton')?.addEventListener('click', () => refreshStatus(true));
+  $('#refreshButton')?.addEventListener('click', async () => {
+    const b=$('#refreshButton');b.disabled=true;b.dataset.state='loading';b.setAttribute('aria-busy','true');
+    try {await refreshStatus(true);b.dataset.state=lastTelemetry?'normal':'error';}
+    finally {b.disabled=false;b.removeAttribute('aria-busy');}
+  });
 
-  function renderHistory() {
-    const query = ($('#historySearch')?.value || '').trim().toLowerCase();
-    const list = $('#historyList'); list.replaceChildren();
-    const records = historyRecords.filter(item => `${item.actor} ${item.event_type} ${item.command} ${item.status} ${item.detail}`.toLowerCase().includes(query));
-    if (!records.length) {
-      const empty = document.createElement('div'); empty.className = 'empty-state';
-      empty.textContent = historyRecords.length ? 'Nenhum registro corresponde à busca.' : 'Ainda não há registros no período de retenção.';
-      list.append(empty); $('#historyMore').hidden = true; return;
+  function eventTime(value) {
+    if(typeof value==='number')return value < 1e12 ? value*1000 : value;
+    const n=Date.parse(value);return Number.isFinite(n)?n:0;
+  }
+  let historyPopup = null, historyPinned = null, historyAnchor = null, historyHideTimer = null;
+  function hideHistoryPopup() {
+    clearTimeout(historyHideTimer);
+    historyAnchor?.removeAttribute('aria-describedby');
+    historyAnchor=null; historyPinned=null;
+    if(historyPopup) historyPopup.hidden=true;
+  }
+  function showHistoryPopup(anchor, detail, pointer=null) {
+    clearTimeout(historyHideTimer);
+    if(!historyPopup) {
+      historyPopup=document.createElement('div');
+      historyPopup.id='historyDetailPopup'; historyPopup.className='history-detail-popup';
+      historyPopup.setAttribute('role','tooltip'); historyPopup.hidden=true;
+      document.body.append(historyPopup);
+      historyPopup.addEventListener('pointerenter',()=>clearTimeout(historyHideTimer));
+      historyPopup.addEventListener('pointerleave',()=>{if(!historyPinned)historyHideTimer=setTimeout(hideHistoryPopup,180);});
     }
-    records.forEach(item => {
-      const card = document.createElement('article'); card.className = 'history-item';
-      const head = document.createElement('div'); head.className = 'history-head';
-      const icon = document.createElement('span'); icon.className = 'history-type-icon'; icon.textContent = item.event_type === 'command' ? '›' : item.event_type === 'login' ? '↗' : '·';
-      const command = document.createElement('code'); command.className = 'history-command'; command.textContent = item.command ? `/${item.command}` : item.event_type;
-      const meta = document.createElement('div'); meta.className = 'history-meta';
-      const date = document.createElement('time'); date.dateTime = new Date(Number(item.created_at) * 1000).toISOString(); date.textContent = new Date(Number(item.created_at) * 1000).toLocaleString('pt-BR');
-      const status = document.createElement('span'); status.className = `history-status ${item.status}`; status.textContent = item.status;
-      meta.append(date, status); head.append(icon, command, meta); card.append(head);
-      if (item.detail) { const detail = document.createElement('div'); detail.className = 'history-detail'; detail.textContent = item.detail; card.append(detail); }
-      list.append(card);
-    });
-    $('#historyMore').hidden = historyRecords.length < 60 || !historyCursor;
+    if(historyAnchor && historyAnchor!==anchor) {
+      historyAnchor.removeAttribute('aria-describedby');
+      if(historyPinned!==anchor)historyPinned=null;
+    }
+    historyAnchor=anchor; anchor.setAttribute('aria-describedby',historyPopup.id);
+    historyPopup.replaceChildren();
+    const title=document.createElement('strong');title.textContent='Detalhes';
+    const content=document.createElement('div');content.textContent=detail;
+    historyPopup.append(title,content);historyPopup.hidden=false;
+    const rect=anchor.getBoundingClientRect(), box=historyPopup.getBoundingClientRect();
+    let left, top;
+    if(pointer) {
+      const gap=12;
+      left=pointer.x+gap+box.width<=window.innerWidth-8
+        ? pointer.x+gap : Math.max(8,pointer.x-box.width-gap);
+      top=Math.max(8,Math.min(pointer.y-8,window.innerHeight-box.height-8));
+    } else {
+      left=Math.max(8,Math.min(rect.right+8,window.innerWidth-box.width-8));
+      top=Math.max(8,Math.min(rect.top,window.innerHeight-box.height-8));
+    }
+    historyPopup.style.left=left+'px';historyPopup.style.top=top+'px';
   }
-
-  async function loadHistory(reset = false) {
+  document.addEventListener('pointerdown',e=>{
+    if(historyPinned && !historyAnchor?.contains(e.target) && !historyPopup?.contains(e.target))hideHistoryPopup();
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape' && historyAnchor)hideHistoryPopup();});
+  window.addEventListener('resize',hideHistoryPopup);
+  function historyTimestamp(value) {
+    if(!value)return '—';
+    const d=new Date(value), pad=n=>String(n).padStart(2,'0');
+    return [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')+' '+
+      [pad(d.getHours()),pad(d.getMinutes()),pad(d.getSeconds())].join(':');
+  }
+  let historyAuditCache=null, historyCacheInstance=null, historyCacheJob=0, historyCacheLoading=false, historyCacheError='';
+  function historyFilterValues() {
+    const value=id=>$(id)?.value || '';
+    const type=value('#historyType'), period=value('#historyPeriod'), actor=value('#historyActor').trim().toLowerCase(),
+      status=value('#historyStatus'), from=value('#historyFrom'), to=value('#historyTo');
+    let start=0,end=Infinity;
+    const now=new Date();
+    if(period==='today')start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+    if(period==='24h')start=Date.now()-86400000;
+    if(period==='7d')start=Date.now()-7*86400000;
+    if(period==='custom'){
+      if(from)start=new Date(from+'T00:00:00').getTime() || 0;
+      if(to){const d=new Date(to+'T00:00:00');d.setDate(d.getDate()+1);end=d.getTime() || Infinity;}
+    }
+    return {type,period,actor,status,start,end,invalid:start>=end,
+      count:[type,period,actor,status].filter(Boolean).length};
+  }
+  function resetHistoryCache() {
+    historyCacheJob++;historyAuditCache=null;historyCacheInstance=null;historyCacheLoading=false;historyCacheError='';
+  }
+  async function loadHistoryFilterCache() {
+    if(historyCacheLoading || (historyAuditCache && historyCacheInstance===activeInstance))return;
+    const job=++historyCacheJob, instance=activeInstance;
+    historyCacheLoading=true;historyCacheError='';
+    const rows=new Map();let before=0;
     try {
-      const query = reset || !historyCursor ? 'limit=60' : `limit=60&before=${historyCursor}`;
-      const payload = await api('history', { query });
-      if (reset) historyRecords = [];
-      const incoming = payload.events || [];
-      if (incoming.length) {
-        historyCursor = Number(incoming[incoming.length - 1].id);
-        historyRecords = reset ? incoming : [...historyRecords, ...incoming];
-      } else if (reset) historyCursor = 0;
-      renderHistory();
-    } catch (error) { if (error.status !== 401) toast(`Histórico: ${error.message}`, 'error'); }
-  }
-  $('#historyRefresh')?.addEventListener('click', () => loadHistory(true));
-  $('#historyMore')?.addEventListener('click', () => loadHistory(false));
-  $('#historySearch')?.addEventListener('input', renderHistory);
-
-  function appendPlayerEvent(event) {
-    const player = event.player || 'Jogador';
-    const labels = { join: 'entrou no servidor', leave: 'saiu do servidor', death: 'morreu' };
-    const markers = { join: '↗', leave: '↙', death: '✕' };
-    if (!Object.hasOwn(labels, event.type)) return;
-    const detail = event.type === 'death' && event.detail ? ` — ${event.detail}` : '';
-    appendOutput($('#feedOutput'), `${player} ${labels[event.type]}${detail}`, `player-event ${event.type}`, markers[event.type], event.timestamp);
-  }
-
-  async function loadPlayerEvents(reset = false) {
-    const requestedInstance = activeInstance;
-    if (activityLoading === requestedInstance) return;
-    activityLoading = requestedInstance;
-    try {
-      const query = `after=${reset ? 0 : activityCursor}&limit=${reset ? 20 : 100}`;
-      const payload = await api('events', { query });
-      if (requestedInstance !== activeInstance) return;
-      const incoming = Array.isArray(payload.events) ? payload.events : [];
-      if (reset) {
-        activityCursor = 0;
-        $('#feedOutput').replaceChildren();
-        appendOutput($('#feedOutput'), 'Atividade do mundo selecionado. Exibindo até 20 eventos recentes.', 'system', '◆');
+      for(;;){
+        const payload=await api('history',{query:'limit=100'+(before?'&before='+before:'')});
+        if(job!==historyCacheJob || instance!==activeInstance)return;
+        const page=Array.isArray(payload.events)?payload.events:[];
+        for(const row of page)rows.set(row.id,row);
+        if(page.length<100)break;
+        const next=Number(page[page.length-1].id);
+        if(!next || (before && next>=before))throw new Error('Paginação do histórico inválida.');
+        before=next;
       }
-      incoming.filter(event => Number(event.id) > activityCursor).forEach(event => {
-        appendPlayerEvent(event);
-        activityCursor = Number(event.id);
-      });
-      feedInitialized = true;
+      historyAuditCache=[...rows.values()];historyCacheInstance=instance;
+    } catch(error) {
+      if(job===historyCacheJob)historyCacheError=error.message || 'Não foi possível carregar os registros.';
+    } finally {
+      if(job===historyCacheJob){historyCacheLoading=false;updateHistoryActors();renderHistory();}
+    }
+  }
+  function renderHistory() {
+    hideHistoryPopup();
+    const query=($('#historySearch')?.value || '').trim().toLowerCase();
+    const filters=historyFilterValues(), filtering=!!(filters.count || query);
+    const info=$('#historyFilterInfo');
+    document.querySelectorAll('.history-date').forEach(el=>el.hidden=filters.period!=='custom');
+    if(info)info.textContent=filters.invalid?'O período final deve ser posterior ao inicial.':
+      historyCacheLoading?'Carregando registros anteriores…':historyCacheError?'Falha ao carregar o histórico completo. Use Atualizar para tentar novamente.':'';
+    const list=$('#historyList');
+    const audit=filtering && historyCacheInstance===activeInstance && historyAuditCache
+      ? [...new Map([...historyAuditCache,...historyRecords].map(x=>[x.id,x])).values()] : historyRecords;
+    const labels={join:'entrou no servidor',leave:'saiu do servidor',death:'morreu'};
+    const records=[
+      ...audit.map(x=>({key:'audit:'+x.id,time:eventTime(Number(x.created_at)),type:x.event_type,command:x.command,actor:x.actor,detail:x.detail,status:x.status})),
+      ...[...playerActivity.values()].map(x=>({key:'player:'+x.id,time:eventTime(x.timestamp),type:x.type,command:labels[x.type],actor:x.player,detail:x.detail,status:'evento'}))
+     ].filter(x=>{
+      if(filters.invalid)return false;
+      if(filters.type==='admin' && x.key.startsWith('player:'))return false;
+      if(filters.type && filters.type!=='admin' && x.type!==filters.type)return false;
+      if(filters.status && x.status!==filters.status)return false;
+      if(filters.actor && String(x.actor || '').toLowerCase()!==filters.actor)return false;
+      if(x.time<filters.start || x.time>=filters.end)return false;
+      return [x.actor,x.type,x.command,x.status,x.detail].join(' ').toLowerCase().includes(query);
+    })
+      .sort((a,b)=>b.time-a.time || a.key.localeCompare(b.key));
+    const previousScroll=list.scrollTop;
+    list.replaceChildren();
+    if(!records.length){
+      const empty=document.createElement('div');empty.className='empty-state';
+      empty.textContent=filtering?'Nenhum registro corresponde aos filtros.':'Ainda não há registros no período de retenção.';
+      list.append(empty);
+    }
+    for(const item of records) {
+      const isPlayer=item.key.startsWith('player:');
+      const row=document.createElement(item.detail?'button':'div');
+      row.className='history-item';row.dataset.type=item.type || 'event';
+      if(item.detail) {
+        row.type='button';row.classList.add('has-detail');
+        row.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse' && !historyPinned)showHistoryPopup(row,item.detail,{x:e.clientX,y:e.clientY});});
+        row.addEventListener('pointerleave',()=>{if(!historyPinned)historyHideTimer=setTimeout(hideHistoryPopup,180);});
+        row.addEventListener('focus',()=>showHistoryPopup(row,item.detail));
+        row.addEventListener('blur',()=>{if(historyPinned!==row)hideHistoryPopup();});
+        row.addEventListener('click',e=>{
+          if(historyPinned===row){hideHistoryPopup();return;}
+          historyPinned=row;showHistoryPopup(row,item.detail,e.detail ? {x:e.clientX,y:e.clientY} : null);
+        });
+      }
+      const tag=document.createElement('span');tag.className='history-log-tag';
+      tag.textContent='['+(isPlayer?'evento':item.status || item.type || 'evento')+']';
+      const time=document.createElement('time');time.className='history-log-time';
+      if(item.time)time.dateTime=new Date(item.time).toISOString();
+      time.textContent=historyTimestamp(item.time)+': ';
+      const message=document.createElement('span');message.className='history-log-message';
+      if(isPlayer) message.textContent=[item.command || item.type,item.actor].filter(Boolean).join(' ');
+      else {
+        const command=item.type==='command' && item.command ? '/'+item.command.replace(/^\/+/, '') : item.command || item.type || 'Evento';
+        message.textContent=[item.actor,command].filter(Boolean).join(' | ');
+      }
+      row.append(tag,document.createTextNode(' '),time,message);list.append(row);
+    }
+    list.scrollTop=previousScroll;
+    scheduleHistoryLoad();
+  }
+  let historyScrollFrame=0;
+  function scheduleHistoryLoad() {
+    if(historyScrollFrame)return;
+    historyScrollFrame=requestAnimationFrame(()=>{
+      historyScrollFrame=0;
+      const list=$('#historyList');
+      if(!list || !$('#view-history')?.classList.contains('active') || !historyHasMore || historyLoading || historyLoadFailed) return;
+      if(historyFilterValues().count || ($('#historySearch')?.value || '').trim())return;
+      if(list.clientHeight>0 && list.scrollHeight-list.scrollTop-list.clientHeight<160)loadHistory(false);
+    });
+  }
+  async function loadHistory(reset = false) {
+    if(!reset && (historyLoading || !historyHasMore || !historyCursor))return;
+    const requestedInstance=activeInstance, job=++historyLoadJob;
+    historyLoading=true;historyLoadFailed=false;
+    try {
+      const query = reset || !historyCursor ? 'limit=60' : 'limit=60&before='+historyCursor;
+      const payload = await api('history', { query });
+      if(requestedInstance!==activeInstance || job!==historyLoadJob)return;
+      if (reset) historyRecords = [];
+      const incoming = Array.isArray(payload.events) ? payload.events : [];
+      const next=incoming.length ? Number(incoming[incoming.length-1].id) : 0;
+      historyHasMore=incoming.length===60 && next>0 && (reset || !historyCursor || next<historyCursor);
+      if(next)historyCursor=next;else if(reset)historyCursor=0;
+      historyRecords=reset ? incoming : [...new Map([...historyRecords,...incoming].map(x=>[x.id,x])).values()];
+      renderHistory();
     } catch (error) {
-      if (requestedInstance !== activeInstance) return;
-      if (error.status !== 401 && reset) appendOutput($('#feedOutput'), `Eventos de jogadores indisponíveis: ${error.message}`, 'warning', '!');
-      if (error.status === 401) window.location.reload();
-    } finally { if (activityLoading === requestedInstance) activityLoading = false; }
+      if(job!==historyLoadJob || requestedInstance!==activeInstance)return;
+      historyLoadFailed=true;
+      if(error.status!==401)toast('Histórico: '+error.message,'error');
+    } finally {
+      if(job===historyLoadJob){historyLoading=false;scheduleHistoryLoad();}
+    }
+  }
+  let historyFilterTimer;
+  function applyHistoryFilters() {
+    renderHistory();
+    clearTimeout(historyFilterTimer);
+    if(historyFilterValues().count || ($('#historySearch')?.value || '').trim()){
+      if(!historyCacheError)historyFilterTimer=setTimeout(loadHistoryFilterCache,200);
+    }
+  }
+  let historyKnownPlayers=[];
+  function updateHistoryActors() {
+    const select=$('#historyActor');if(!select)return;
+    const selected=select.value;
+    const names=new Map();
+    const add=name=>{if(typeof name==='string' && name.trim() && name!=='unknown')names.set(name.trim().toLowerCase(),name.trim());};
+    add(document.body.dataset.user);
+    for(const row of [...(historyAuditCache || []),...historyRecords])add(row.actor);
+    for(const row of playerActivity.values())add(row.player);
+    for(const row of [...playerStats,...historyKnownPlayers])add(row.name);
+    if(selected && !names.has(selected))names.set(selected,selected);
+    const signature=JSON.stringify([...names.entries()].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')));
+    if(select.dataset.signature===signature)return;
+    select.dataset.signature=signature;
+    select.replaceChildren(new Option('Todos',''));
+    for(const [value,label] of JSON.parse(signature))select.add(new Option(label,value));
+    select.value=selected;
+  }
+  async function loadHistoryActors() {
+    const instance=activeInstance;
+    updateHistoryActors();
+    loadHistoryFilterCache();
+    try {
+      const payload=await api('player-stats');
+      if(instance!==activeInstance)return;
+      historyKnownPlayers=Array.isArray(payload.players)?payload.players:[];
+      updateHistoryActors();
+    } catch {}
+  }
+  $('#historyFilters')?.addEventListener('toggle',()=>{
+    if($('#historyFilters').open)loadHistoryActors();
+  });
+  for(const id of ['#historyFrom','#historyTo']){
+    const input=$(id);
+    input?.addEventListener('click',()=>{
+      if(typeof input.showPicker==='function'){try{input.showPicker();}catch{}}
+    });
+  }
+  $('#historyRefresh')?.addEventListener('click', () => {
+    resetHistoryCache();loadHistory(true);loadPlayerEvents(true);applyHistoryFilters();if($('#historyFilters')?.open)loadHistoryActors();
+  });
+  $('#historyList')?.addEventListener('scroll',scheduleHistoryLoad,{passive:true});
+  window.addEventListener('resize',scheduleHistoryLoad);
+  $('#historySearch')?.addEventListener('input',applyHistoryFilters);
+  for(const id of ['#historyType','#historyPeriod','#historyStatus','#historyFrom','#historyTo'])
+    $(id)?.addEventListener('change',applyHistoryFilters);
+  $('#historyActor')?.addEventListener('change',applyHistoryFilters);
+  $('#historyClearFilters')?.addEventListener('click',()=>{
+    for(const id of ['#historyType','#historyPeriod','#historyStatus','#historyFrom','#historyTo','#historyActor']){
+      const el=$(id);if(el)el.value='';
+    }
+    applyHistoryFilters();
+  });
+
+  async function loadPlayerEvents(reset=false) {
+    const requestedInstance=activeInstance;
+    if(activityLoading===requestedInstance)return;
+    activityLoading=requestedInstance;
+    try {
+      const payload=await api('events',{query:'after='+(reset?0:activityCursor)+'&limit='+(reset?200:100)});
+      if(requestedInstance!==activeInstance)return;
+      const incoming=Array.isArray(payload.events)?payload.events:[];
+      if(reset){activityCursor=0;playerActivity.clear();}
+      let changed=reset;
+      for(const event of incoming){
+        const id=Number(event.id);
+        if(!Number.isFinite(id) || id<=0)continue;
+        activityCursor=Math.max(activityCursor,id);
+        if(['join','leave','death'].includes(event.type) && !playerActivity.has(id)){
+          playerActivity.set(id,event);changed=true;
+          if(!reset && feedInitialized) playerPresenceToast(event);
+        }
+      }
+      while(playerActivity.size>200)playerActivity.delete(playerActivity.keys().next().value);
+      feedInitialized=true;
+      if(changed && $('#view-history').classList.contains('active'))renderHistory();
+    } catch(error){
+      if(requestedInstance!==activeInstance)return;
+      if(error.status===401)window.location.reload();
+    } finally {if(activityLoading===requestedInstance)activityLoading=false;}
   }
 
   function formatDuration(seconds) {
@@ -860,23 +1154,107 @@
     return Number.isNaN(date.getTime()) ? 'Sem registro' : date.toLocaleString('pt-BR');
   }
 
+  let statsView = 'cards';
+  try { if (localStorage.getItem('minedev.stats.view') === 'list') statsView = 'list'; } catch {}
+  let statsKey = 'playtime_seconds';
+  let statsDirection = -1;
+  const statsColumns = [
+    ['name', 'Gamertag'], ['online', 'Presença'], ['playtime_seconds', 'Tempo jogado'],
+    ['join_count', 'Sessões'], ['death_count', 'Mortes'],
+    ['last_seen', 'Última atividade']
+  ];
+  const viewButtons = document.querySelectorAll('[data-stats-view]');
+  viewButtons.forEach(button => button.addEventListener('click', () => {
+    statsView = button.dataset.statsView;
+    try { localStorage.setItem('minedev.stats.view', statsView); } catch {}
+    renderPlayerStats();
+  }));
+
+  function compareStats(a, b) {
+    const byName = a.name.localeCompare(b.name, 'pt-BR', {numeric:true, sensitivity:'base'});
+    if (statsKey === 'name') return byName * statsDirection;
+    const value = p => statsKey === 'last_seen' ? Date.parse(p.last_seen) : Number(p[statsKey]);
+    const x = value(a), y = value(b);
+    if (Number.isFinite(x) !== Number.isFinite(y)) return Number.isFinite(x) ? -1 : 1;
+    return (x - y) * statsDirection || byName;
+  }
+
+  function statsPresence(online) {
+    const dot = document.createElement('span');
+    dot.className = 'voice-dot ' + (online ? 'is-online' : 'is-offline');
+    dot.setAttribute('role', 'img');
+    dot.title = online ? 'Online' : 'Offline';
+    dot.setAttribute('aria-label', dot.title);
+    return dot;
+  }
+
+  function renderStatsTable(list, players) {
+    const table = document.createElement('table');
+    table.setAttribute('aria-label', 'Estatísticas por jogador');
+    const head = table.createTHead().insertRow();
+    for (const [key, label] of statsColumns) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      if (statsKey === key) {
+        th.setAttribute('aria-sort', statsDirection === 1 ? 'ascending' : 'descending');
+        button.textContent += statsDirection === 1 ? ' ↑' : ' ↓';
+      }
+      button.addEventListener('click', () => {
+        statsDirection = statsKey === key ? -statsDirection : key === 'name' ? 1 : -1;
+        statsKey = key;
+        renderPlayerStats();
+      });
+      th.append(button);
+      head.append(th);
+    }
+    const body = table.createTBody();
+    for (const player of players) {
+      const row = body.insertRow();
+      row.insertCell().textContent = player.name;
+      row.insertCell().append(statsPresence(player.online));
+      row.insertCell().textContent = formatDuration(player.playtime_seconds);
+      for (const key of ['join_count','death_count']) row.insertCell().textContent = player[key];
+      const last = row.insertCell();
+      last.textContent = formatPlayerDate(player.last_seen);
+      if (player.online && player.current_session_seconds > 0) {
+        const session = document.createElement('small');
+        session.textContent = 'Sessão atual · ' + formatDuration(player.current_session_seconds);
+        last.append(session);
+      }
+    }
+    list.append(table);
+  }
+
   function renderPlayerStats() {
     const query = ($('#statsSearch')?.value || '').trim().toLocaleLowerCase();
-    const list = $('#playerStatsList'); list.replaceChildren();
+    const list = $('#playerStatsList');
     const players = playerStats.filter(player => player.name.toLocaleLowerCase().includes(query));
+    const focusedColumn = list.contains(document.activeElement) ? document.activeElement.closest('th')?.cellIndex : undefined;
+    list.className = statsView === 'list' ? 'stats-table-wrap' : 'player-stats-grid';
+    viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.statsView === statsView)));
+    list.replaceChildren();
+    players.sort(compareStats);
     if (!players.length) {
       const empty = document.createElement('div'); empty.className = 'empty-state';
       empty.textContent = playerStats.length ? 'Nenhum jogador corresponde à busca.' : 'As estatísticas serão preenchidas conforme os jogadores entrarem, saírem e jogarem.';
       list.append(empty); return;
     }
+    if (statsView === 'list') {
+      renderStatsTable(list, players);
+      if (focusedColumn !== undefined) list.querySelectorAll('th button')[focusedColumn]?.focus({preventScroll:true});
+      return;
+    }
     players.forEach(player => {
       const card = document.createElement('article'); card.className = 'player-stat-card';
       const head = document.createElement('div'); head.className = 'player-stat-head';
       const name = document.createElement('strong'); name.className = 'player-stat-name'; name.textContent = player.name;
-      const status = document.createElement('span'); status.className = `player-stat-status ${player.online ? 'online' : ''}`; status.textContent = player.online ? 'ONLINE' : 'OFFLINE';
+      const status = statsPresence(player.online);
       head.append(name, status);
       const metrics = document.createElement('div'); metrics.className = 'player-stat-metrics';
-      [["Tempo jogado", formatDuration(player.playtime_seconds)], ["Sessões", String(player.join_count)], ["Mortes", String(player.death_count)], ["Saídas", String(player.leave_count)]].forEach(([label, value]) => {
+      [["Tempo jogado", formatDuration(player.playtime_seconds)], ["Sessões", String(player.join_count)], ["Mortes", String(player.death_count)]].forEach(([label, value]) => {
         const item = document.createElement('div'); item.className = 'player-stat-metric';
         const caption = document.createElement('span'); caption.textContent = label;
         const amount = document.createElement('strong'); amount.textContent = value;
@@ -899,7 +1277,10 @@
       playerStats = Array.isArray(payload.players)
         ? payload.players.filter(player => typeof player?.name === 'string' && player.name.trim().length > 0 && player.name.trim().length <= 16 && !/[\[\]]/.test(player.name))
         : [];
-      $('#statsUpdated').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`;
+      const updated = new Date();
+      const date = updated.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+      const time = updated.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+      $('#statsUpdated').textContent = 'Última atualização: ' + date + ' - ' + time;
       renderPlayerStats();
       if (document.activeElement === $('#commandInput')) showSuggestions();
     } catch (error) {
@@ -909,11 +1290,16 @@
     } finally { if (statsLoading === requestedInstance) statsLoading = false; }
   }
   $('#statsSearch')?.addEventListener('input', renderPlayerStats);
-  $('#statsRefresh')?.addEventListener('click', loadPlayerStats);
+  $('#statsRefresh')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true; button.dataset.state = 'loading'; button.setAttribute('aria-busy', 'true');
+    try { await loadPlayerStats(); }
+    finally { button.disabled = false; delete button.dataset.state; button.removeAttribute('aria-busy'); }
+  });
 
   async function initializeConsole() {
     await loadInstancePicker();
-    await Promise.all([loadCatalog(), refreshStatus(), loadHistory(true), loadPlayerStats()]);
+    await Promise.all([loadCatalog(), refreshStatus(), loadTerminalHistory(), loadHistory(true), loadPlayerStats(), loadPlayerEvents(true)]);
     if (pollTimer) window.clearInterval(pollTimer);
     if (activityPollTimer) window.clearInterval(activityPollTimer);
     pollTimer = window.setInterval(() => {
@@ -921,7 +1307,7 @@
       if ($('#view-stats')?.classList.contains('active')) loadPlayerStats();
     }, 15000);
     activityPollTimer = window.setInterval(() => {
-      if (outputMode === 'feed') loadPlayerEvents(!feedInitialized);
+      loadPlayerEvents(!feedInitialized);
     }, 5000);
   }
 
@@ -940,25 +1326,30 @@
       });
       if (!instances.some(instance => instance.id === activeInstance)) activeInstance = instances[0]?.id || 'main';
       picker.value = activeInstance;
-      picker.hidden = instances.length < 2;
+      picker.hidden = false;
       picker.addEventListener('change', () => {
         if (propertiesDirty() && !window.confirm('Há alterações não salvas em server.properties. Descartar e trocar de instância?')) {
           picker.value = activeInstance;
           return;
         }
         activeInstance = picker.value;
+        terminalLoadJob++; terminalRevision++;
+        commandHistory = []; historyPointer = 0; historyDraft = '';
+        $('#commandInput').value = ''; hideSuggestions();
+        $('#sendButton').disabled = false;
         sessionStorage.setItem('minedev-instance', activeInstance);
         lastTelemetry = null;
         activityCursor = 0;
+        playerActivity.clear();
         feedInitialized = false;
         playerStats = [];
-        historyRecords = []; historyCursor = 0;
+        historyRecords = []; historyCursor = 0; historyHasMore=false; historyLoadJob++; historyLoading=false; historyLoadFailed=false; historyKnownPlayers=[]; resetHistoryCache();
         $('#terminalOutput')?.replaceChildren();
         $('#feedOutput')?.replaceChildren();
         setConnection(false, 'Conectando…');
         $('#worldName').textContent = 'Carregando…';
         $('#worldPort').textContent = 'UDP —';
-        $('#mobileServerName').textContent = 'Carregando…';
+        if ($('#mobileServerName')) $('#mobileServerName').textContent = 'Carregando…';
         renderPlayerStats();
         propertiesRevision = '';
         propertiesInstance = '';
@@ -966,7 +1357,9 @@
         if ($('#view-map')?.classList.contains('active')) loadMapStatus(true);
         refreshStatus(false);
         loadPlayerStats();
-        if (outputMode === 'feed') loadPlayerEvents(true);
+        loadPlayerEvents(true);
+        loadHistory(true);
+        loadTerminalHistory();
       });
     } catch (error) {
       picker.replaceChildren(new Option('Instância indisponível', 'main'));
@@ -976,7 +1369,62 @@
 
   if (!loginScreen.hidden) loadCsrf();
   if (appShell && !appShell.hidden) {
-    $('#userBadge').textContent = ($('#username')?.value || 'AD').slice(0, 2).toUpperCase();
+    const initials = $('#accountInitials');
+    if(initials) initials.textContent = (document.body.dataset.user || 'AD').slice(0,2).toUpperCase();
     initializeConsole();
   }
 })();
+
+/* A gravura identifica o mundo selecionado. Cada nome determina um relevo estável. */
+function drawRelief(canvas, name) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const seed = Array.from(name).reduce((n,c) => (n * 31 + c.codePointAt(0)) % 997, 0);
+  const tokens=getComputedStyle(document.documentElement);
+  const ink=tokens.getPropertyValue('--ink').trim(),sun=tokens.getPropertyValue('--signal').trim();
+  const face = (points, fill) => {
+    ctx.beginPath();
+    for (const [x,y] of points) ctx.lineTo(x,y);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.stroke();
+  };
+  ctx.clearRect(0,0,960,360);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = canvas.closest(".world-plate") ? 2.6 : 1.65;
+  ctx.lineJoin = 'bevel';
+  const peak = (x,y,a,b,k) => Math.max(0, k - Math.hypot(x-a,y-b)*.85);
+  for (let depth=0; depth<32; depth++) {
+    for (let i=-16;i<=16;i++) {
+      const u=depth+i, v=depth-i, x=480+i*38;
+      const h=Math.floor(Math.max(0,peak(u,v,5,-3,9),peak(u,v,-3,5,6),peak(u,v,13,9,5))+
+        Math.sin(u*.68+seed)*.85+Math.cos(v*.6)*.7);
+      const y=180+depth*18-h*22;
+      if (y>390) continue;
+      face([[x-38,y],[x,y+18],[x,y+48],[x-38,y+30]],'#c98b18');
+      face([[x+38,y],[x,y+18],[x,y+48],[x+38,y+30]],ink);
+      face([[x-38,y],[x,y-18],[x+38,y],[x,y+18]],sun);
+    }
+  }
+}
+const worldLabel = document.getElementById('worldName');
+if (worldLabel) {
+  const plate = document.querySelector('.world-plate canvas');
+  let previousWorld;
+  const paint = () => {
+    if (plate && previousWorld !== worldLabel.textContent) {
+      previousWorld = worldLabel.textContent;
+      drawRelief(plate, previousWorld);
+    }
+  };
+  new MutationObserver(paint).observe(worldLabel,{childList:true});
+  paint();
+}
+const cover = document.querySelector('.login-aside canvas');
+if (cover) drawRelief(cover, 'MineDev');
+window.addEventListener('minedev-theme-change',()=>{
+  if(cover)drawRelief(cover,'MineDev');
+  const plate=document.querySelector('.world-plate canvas');
+  if(plate && worldLabel)drawRelief(plate,worldLabel.textContent);
+});
