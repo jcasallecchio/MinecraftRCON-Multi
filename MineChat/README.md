@@ -1,10 +1,10 @@
-# MineChat para Android
+# MineServ para Android
 
 Cliente de voz por proximidade do MinecraftRCON Multi. Utiliza Kotlin, Compose e WebRTC. O jogador recebe uma autorização individual dentro do Minecraft e conversa enquanto joga.
 
-**Versão de produção 1.0.1 (código 12).**
+**Versão de produção 1.0.2 (código 13).**
 
-[Baixar MineChat Android (APK de produção)](https://app.jose.casallecchio.nom.br/minedev/minechat-production/minechat.apk)
+[Baixar MineServ Android (APK de produção)](https://app.jose.casallecchio.nom.br/minedev/minechat-production/minechat.apk)
 
 O APK acima está configurado para o servidor de JCasallecchio. Para operar um servidor próprio, siga a seção de compilação e publicação abaixo.
 
@@ -12,13 +12,27 @@ O APK acima está configurado para o servidor de JCasallecchio. Para operar um s
 
 1. Use um telefone Android 8 ou superior (API 26). Para atualização automática, recomenda-se Android 9 ou superior.
 2. Baixe o APK pelo endereço HTTPS acima. Abra o arquivo baixado e autorize a instalação pelo navegador ou gerenciador de arquivos, se o Android solicitar. Conclua a instalação.
-3. Abra o MineChat. Conceda acesso ao microfone. Notificações permitem usar os controles fora do aplicativo. Em **Bateria**, permita o uso sem restrições se o aparelho encerrar a voz ao abrir o jogo.
+3. Abra o MineServ. Conceda acesso ao microfone. Notificações permitem usar os controles fora do aplicativo. Em **Bateria**, permita o uso sem restrições se o aparelho encerrar a voz ao abrir o jogo.
 4. Entre no mundo do Minecraft Bedrock e execute `/m:voz` (ou `/voz` quando estiver disponível). Aguarde o código privado de dez dígitos, válido por cinco minutos e de uso único.
-5. Volte ao MineChat, informe o código e toque em **Vincular dispositivo**. O código continua válido mesmo que o Minecraft desconecte durante a troca de aplicativo.
+5. Volte ao MineServ, informe o código e toque em **Vincular dispositivo**. O código continua válido mesmo que o Minecraft desconecte durante a troca de aplicativo.
 6. Toque em **Ativar voz**. Autorize **Exibir sobre outros aplicativos** quando solicitado e toque novamente em **Ativar voz**. O ícone circular do microfone aparece sobre o jogo. Arraste para reposicioná-lo ou toque para silenciar/reativar.
 7. Volte ao Minecraft. A voz continua em um serviço de primeiro plano. O volume pode ser ajustado na tela vinculada.
 
 Não é necessário acessar o login administrativo do MineDev. O vínculo fica cifrado no Android Keystore e tem validade renovável de 365 dias. Ao mudar de mundo, o servidor detecta a Gamertag online e troca a instância automaticamente. Cada dispositivo usa um código próprio. Mantenha uma sessão de voz por Gamertag no mesmo mundo.
+
+## Servidores
+
+Na tela vinculada, toque em **Servidores** abaixo de **Ativar voz**. Escolha Abydos, Colinas ou SkyBlock para abrir o Minecraft Bedrock com o endereço e a porta correspondentes.
+
+| Mundo | Host | Porta |
+| --- | --- | ---: |
+| Abydos | minecraft.jose.casallecchio.nom.br | 19132 |
+| Colinas | minecraft.jose.casallecchio.nom.br | 19134 |
+| SkyBlock | minecraft.jose.casallecchio.nom.br | 19136 |
+
+O Android recebe um Intent ACTION_VIEW direcionado a com.mojang.minecraftpe com URI minecraft://connect. Se não houver um aplicativo compatível, o MineServ informa a falha. A conexão final depende do Minecraft e da rede.
+
+O nome exibido mudou para MineServ. O pacote br.nom.casallecchio.minechat, os dados locais, o armazenamento de vínculo e o canal de atualização minechat-production permanecem os mesmos. Para atualizar sem perder dados, instale sobre a versão anterior assinada com a mesma chave de produção.
 
 ## Controles de voz
 
@@ -34,8 +48,8 @@ Não é necessário acessar o login administrativo do MineDev. O vínculo fica c
 
 A variante de produção consulta `/minedev/minechat-production/version.json` ao abrir. Se existir uma versão de código superior, a tela de atualização exige a instalação para continuar.
 
-1. Abra o MineChat e toque em **Atualizar**.
-2. Se for solicitado, permita que o próprio MineChat instale aplicativos desta origem. Volte ao aplicativo e toque novamente em **Atualizar**.
+1. Abra o MineServ e toque em **Atualizar**.
+2. Se for solicitado, permita que o próprio MineServ instale aplicativos desta origem. Volte ao aplicativo e toque novamente em **Atualizar**.
 3. Aguarde o download e a abertura do instalador do Android. Confirme a atualização.
 4. Abra a nova versão. O vínculo permanece salvo em atualizações com a mesma assinatura.
 

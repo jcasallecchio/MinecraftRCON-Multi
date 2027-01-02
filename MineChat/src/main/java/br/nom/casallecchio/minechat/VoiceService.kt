@@ -76,7 +76,7 @@ class VoiceService:Service(){
         fun action(name:String)=PendingIntent.getService(this,0,Intent(this,VoiceService::class.java).setAction(name),flags)
         return Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.mic)
             .setContentIntent(PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java),flags))
-            .setContentTitle("MineChat · "+if(s.muted)"Microfone silenciado" else s.title)
+            .setContentTitle("MineServ · "+if(s.muted)"Microfone silenciado" else s.title)
             .setContentText(if(s.nearby.isEmpty())"Sem transmissão de áudio" else "Por perto: "+s.nearby.size)
             .setOngoing(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_SERVICE)
             .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?,if(s.muted)"Reativar" else "Silenciar",action(MUTE)).build())

@@ -94,6 +94,8 @@ class MainActivity:ComponentActivity(){
         var error by remember{mutableStateOf("")}
         var pin by remember{mutableStateOf("")}
         var confirm by remember{mutableStateOf(false)}
+        var servers by remember{mutableStateOf(false)}
+        var launchError by remember{mutableStateOf("")}
         var checking by remember{mutableStateOf(true)}
         var retry by remember{mutableIntStateOf(0)}
         var release by remember{mutableStateOf<Release?>(null)}
@@ -111,7 +113,7 @@ class MainActivity:ComponentActivity(){
         release?.let { r->
             AlertDialog(onDismissRequest={},
                 title={Text("Versão desatualizada")},
-                text={Text("Instale o MineChat ${r.name} para continuar."+(if(updateError.isNotEmpty()) "\n$updateError" else ""))},
+                text={Text("Instale o MineServ ${r.name} para continuar."+(if(updateError.isNotEmpty()) "\n$updateError" else ""))},
                 confirmButton={TextButton(enabled=!updating,onClick={
                     if(!packageManager.canRequestPackageInstalls()){
                         startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")))
@@ -163,7 +165,7 @@ class MainActivity:ComponentActivity(){
                                 else settings(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                             }
                             Access("Bateria","Uso sem restrições",power,"Ajustar"){settings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)}
-                            if(!power)Body("Em Bateria, procure MineChat e escolha o uso sem restrições.",13)
+                            if(!power)Body("Em Bateria, procure MineServ e escolha o uso sem restrições.",13)
                             Spacer(Modifier.weight(1f))
                             Primary("Continuar",mic){setup=false}
                             Body("Você controla quando a voz é ativada.",13,Modifier.align(Alignment.CenterHorizontally).padding(top=12.dp))
@@ -239,6 +241,11 @@ class MainActivity:ComponentActivity(){
                             } else {
                                 Primary("Encerrar Chat",true){control(VoiceService.STOP)}
                             }
+                            OutlinedButton({servers=true},Modifier.fillMaxWidth().padding(top=8.dp),
+                                shape=shape,border=BorderStroke(1.dp,border),
+                                colors=ButtonDefaults.outlinedButtonColors(containerColor=panel,contentColor=ink)){
+                                Text("Servidores",fontWeight=FontWeight.SemiBold)
+                            }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
                                 TextButton({setup=true}){Text("Permissões",color=soft)}
                                 TextButton({confirm=true},enabled=!busy){Text("Desvincular",color=coral)}
@@ -255,6 +262,17 @@ class MainActivity:ComponentActivity(){
                 Box(Modifier.weight(1f)){content()}
             }
         }
+        if(servers)ServerPickerDialog(
+            onDismiss={servers=false},
+            onSelect={server->
+                val failure=launchMinecraft(this@MainActivity,server)
+                if(failure==null)servers=false else launchError=failure
+            }
+        )
+        if(launchError.isNotEmpty())AlertDialog(onDismissRequest={launchError=""},
+            containerColor=panel,title={Text("Não foi possível abrir",color=ink)},
+            text={Text(launchError,color=soft)},
+            confirmButton={TextButton({launchError=""}){Text("Fechar",color=green)}})
         if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Desvincular dispositivo?")},
             text={Text("A voz será encerrada. Para voltar, solicite um novo código com /voz.")},
             confirmButton={TextButton({confirm=false;if(voice.running)control(VoiceService.STOP)
@@ -271,7 +289,7 @@ private fun heroHeight(w:Dp,h:Dp)=minOf(minOf(520.dp,w)/2.15f,h*.27f)
         Row(Modifier.padding(horizontal=20.dp,vertical=16.dp),verticalAlignment=Alignment.CenterVertically){
             Image(painterResource(R.drawable.minechat),null,modifier=Modifier.size(38.dp))
             Text("Mine",fontFamily=FontFamily.Monospace,color=ink,fontSize=21.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(start=10.dp))
-            Text("Chat",fontFamily=FontFamily.Monospace,color=green,fontSize=21.sp,fontWeight=FontWeight.Bold)
+            Text("Serv",fontFamily=FontFamily.Monospace,color=green,fontSize=21.sp,fontWeight=FontWeight.Bold)
         }
     }
 }
@@ -305,4 +323,21 @@ private fun heroHeight(w:Dp,h:Dp)=minOf(minOf(520.dp,w)/2.15f,h*.27f)
             Text(label,color=bg,fontWeight=FontWeight.Bold,fontSize=16.sp)
         }
     }
+}
+
+@Composable internal fun ServerPickerDialog(onDismiss:()->Unit,onSelect:(GameServer)->Unit){
+    AlertDialog(onDismissRequest=onDismiss,containerColor=panel,
+        title={Text("Servidores",color=ink,fontWeight=FontWeight.Bold)},
+        text={
+            Column(verticalArrangement=Arrangement.spacedBy(9.dp)){
+                GameServers.all.forEach{server->
+                    OutlinedButton({onSelect(server)},Modifier.fillMaxWidth(),shape=shape,
+                        border=BorderStroke(1.dp,border),
+                        colors=ButtonDefaults.outlinedButtonColors(containerColor=bg,contentColor=ink)){
+                        Text(server.name,fontWeight=FontWeight.SemiBold)
+                    }
+                }
+            }
+        },
+        confirmButton={TextButton(onDismiss){Text("Fechar",color=green)}})
 }

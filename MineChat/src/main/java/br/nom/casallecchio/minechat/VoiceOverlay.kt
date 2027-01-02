@@ -49,7 +49,7 @@ internal class VoiceOverlay(private val context:Context) {
             }
         }
         var downX=0f;var downY=0f;var x=0;var y=0;var moved=false
-        view.contentDescription="Controle do microfone MineChat"
+        view.contentDescription="Controle do microfone MineServ"
         view.setOnTouchListener { _,e->
             when(e.actionMasked){
                 MotionEvent.ACTION_DOWN->{downX=e.rawX;downY=e.rawY;x=params.x;y=params.y;moved=false;true}
